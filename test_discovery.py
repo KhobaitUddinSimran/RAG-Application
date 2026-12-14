@@ -12,6 +12,7 @@ class DiscoveryTests(unittest.TestCase):
         get = Mock(side_effect=[
             json.dumps([{"id": "../unsafe"}, {"id": "publisher/example", "sha": sha}]),
             "---\nlicense: mit\n---\n# Example\nDataset description.",
+            "{}",
         ])
         results, source = discover("example & terrain", {"task": "Classification"}, get)
         self.assertIn("example+%26+terrain", get.call_args_list[0].args[0])
@@ -23,7 +24,7 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(source["cards_read"], 1)
 
     def test_missing_card_keeps_candidate_and_source_outcome(self):
-        get = Mock(side_effect=[json.dumps([{"id": "publisher/example"}]), TimeoutError()])
+        get = Mock(side_effect=[json.dumps([{"id": "publisher/example"}]), TimeoutError(), "{}"])
         results, source = discover("example", {}, get)
         self.assertEqual(source["status"], "partial")
         self.assertEqual(results[0]["evidence"], {})
@@ -52,24 +53,49 @@ class DiscoveryTests(unittest.TestCase):
     def test_same_version_doi_merges_and_preserves_both_evidence_links(self):
         hub, _ = discover("example", {}, Mock(side_effect=[
             '[{"id":"publisher/example","tags":["doi:10.5281/ZENODO.123"]}]', "Hub evidence.",
+            '{"cardData":{"license":"mit"}}',
         ]))
         zenodo, _ = discover_zenodo("example", {}, Mock(return_value=json.dumps({"hits": {"hits": [
             {"id": record, "doi": f"10.5281/zenodo.{record}", "conceptdoi": "10.5281/zenodo.120",
-             "metadata": {"title": "Example", "description": "Zenodo evidence.",
+             "metadata": {"title": "Example", "description": "Zenodo evidence.", "license": {"id": "cc-by-4.0"},
                           "resource_type": {"type": "dataset"}}}
             for record in (123, 124)
         ]}})))
-        first, second = merge_duplicates(hub + zenodo)
+        first, second = merge_duplicates(hub + zenodo, {"license": "MIT"})
         self.assertEqual(len(first["repositories"]), 2)
         self.assertEqual(first["evidence"]["alternate"]["url"], "https://zenodo.org/records/123")
         self.assertEqual(second["doi"], "10.5281/zenodo.124")
+        self.assertEqual(first["checks"][0]["status"], "unknown")
+        self.assertEqual(first["checks"][0]["evidence_ids"], ["license_1", "license_2"])
+        self.assertEqual(second["checks"][0]["status"], "fail")
+
+    def test_hub_requirements_distinguish_total_from_test_and_unknown_split(self):
+        def run(filters):
+            details = {
+                "gated": "auto", "private": False,
+                "cardData": {"license": ["mit"], "dataset_info": {"config_name": "single", "splits": [
+                    {"name": "train", "num_examples": 60000}, {"name": "test", "num_examples": 10000},
+                ]}},
+            }
+            get = Mock(side_effect=['[{"id":"publisher/example"}]', "Card.", json.dumps(details)])
+            return discover("example", filters, get)[0][0]
+
+        total = run({"minimum": 50000, "license": "MIT"})
+        self.assertEqual(total["fit"], "match")
+        self.assertEqual(total["samples"], 70000)
+        test = run({"minimum": 50000, "sample_scope": "test", "access": "Public download"})
+        self.assertEqual(test["fit"], "miss")
+        self.assertEqual([(c["status"], c["observed"]) for c in test["checks"]],
+                         [("fail", "10,000 examples"), ("fail", "Gated access")])
+        self.assertEqual(test["checks"][0]["evidence_ids"], ["samples_test_1"])
+        self.assertEqual(run({"minimum": 1, "sample_scope": "validation"})["fit"], "unknown")
 
     def test_sources_run_in_parallel_and_a_timeout_preserves_other_results(self):
         both_started = Barrier(2, timeout=2)
 
         def hub(brief, filters):
             both_started.wait()
-            return discover(brief, filters, Mock(side_effect=['[{"id":"publisher/example"}]', "Card."]))
+            return discover(brief, filters, Mock(side_effect=['[{"id":"publisher/example"}]', "Card.", "{}"]))
 
         def zenodo(brief, filters):
             both_started.wait()

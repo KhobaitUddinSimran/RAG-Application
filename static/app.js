@@ -90,7 +90,8 @@ function datasetCard(item, hasBrief) {
     card.append(mirrors);
   }
   const size = item.samples === null ? "Size unverified" : item.samples.toLocaleString("en-US") + " examples";
-  card.append(element("p", [item.modality || "Modality unverified", size, item.license || "License unverified"].join(" · "), "metadata"));
+  card.append(element("p", [item.modality || "Modality unverified", size, item.license || "License unverified",
+    item.access || "Access unverified"].join(" · "), "metadata"));
   if (item.keyword_hits.length) {
     card.append(element("p", "Brief keywords · " + item.keyword_hits.join(", "), "metadata"));
   } else if (hasBrief && !item.summary) {
@@ -98,10 +99,11 @@ function datasetCard(item, hasBrief) {
   }
   if (item.checks.length) {
     const checks = evidenceList("Filter checks · " + item.checks.length);
+    checks.section.open = Boolean(item.repositories);
     for (const check of item.checks) {
-      const source = item.evidence[check.evidence];
+      const keys = check.evidence_ids || (check.status === "unknown" ? [] : [check.evidence]);
       addEvidence(checks.list, check.status, check.label, check.observed || "No verified value was found.",
-        source && check.status !== "unknown" ? [source] : []);
+        keys.map(key => item.evidence[key]).filter(Boolean));
     }
     card.append(checks.section);
   }
@@ -133,7 +135,10 @@ function showCoverage(sources = []) {
     rate_limited: "rate limited", skipped: "add a brief to search", partial: "dataset card unavailable",
     timeout: "timed out",
   };
-  coverage.textContent = sources.map(source => source.name + " · " + labels[source.status]).join(" / ");
+  coverage.textContent = sources.map(source => {
+    const found = source.found > 0 ? " (" + source.found + " found)" : "";
+    return source.name + " · " + labels[source.status] + found;
+  }).join(" / ");
   coverage.hidden = !sources.length;
 }
 
@@ -152,7 +157,10 @@ form.addEventListener("submit", async event => {
   const values = new FormData(form);
   const filters = Object.fromEntries(fields.map(name => [name, values.get(name)]));
   const minimum = values.get("minimum");
-  if (minimum) filters.minimum = Number(minimum);
+  if (minimum) {
+    filters.minimum = Number(minimum);
+    filters.sample_scope = values.get("sample_scope");
+  }
   const controller = new AbortController();
   activeRequest?.abort();
   activeRequest = controller;
@@ -179,11 +187,15 @@ form.addEventListener("submit", async event => {
       emptyState("Check your search", "Add a brief or adjust the selected filters.");
       return;
     }
-    showNotice(data.warning);
+    const hasFilters = Object.values(filters).some(Boolean);
+    const noMatch = online && hasFilters && !data.results.some(item => item.fit === "match");
+    const messages = [noMatch ? "No verified filter match among the results checked." : "", data.warning]
+      .filter(Boolean).join(" ");
+    showNotice(messages);
     if (online) showCoverage(data.sources);
     const total = data.results.length;
     count.textContent = total + (total === 1 ? " candidate" : " candidates");
-    announcement.textContent = count.textContent + " shown." + (data.warning ? " " + data.warning : "");
+    announcement.textContent = count.textContent + " shown." + (messages ? " " + messages : "");
     if (total) {
       const hasBrief = Boolean(values.get("brief").trim());
       results.replaceChildren(...data.results.map(item => datasetCard(item, hasBrief)));
@@ -214,6 +226,7 @@ for (const button of document.querySelectorAll("[data-example]")) {
   button.disabled = true;
   button.addEventListener("click", () => {
     const example = examples[button.dataset.example];
+    form.elements.sample_scope.value = "total";
     for (const [field, value] of Object.entries(example)) form.elements[field].value = value;
     submit.disabled = false;
     form.requestSubmit();

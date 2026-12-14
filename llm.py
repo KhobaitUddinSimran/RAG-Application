@@ -4,7 +4,6 @@ import os
 from urllib.request import Request, urlopen
 
 
-EVIDENCE_IDS = ("overview", "access", "license", "alternate")
 STATUSES = ("supported", "conflict", "unknown")
 
 
@@ -20,7 +19,7 @@ REVIEW_SCHEMA = object_schema({
             "requirement": {"type": "string"},
             "status": {"type": "string", "enum": list(STATUSES)},
             "reason": {"type": "string"},
-            "evidence_ids": {"type": "array", "items": {"type": "string", "enum": list(EVIDENCE_IDS)}},
+            "evidence_ids": {"type": "array", "items": {"type": "string"}},
         })},
     })},
 })

@@ -72,10 +72,15 @@ def validate_request(payload):
         if value:
             cleaned[key] = value
     minimum = filters.get("minimum")
+    scope = filters.get("sample_scope", "total")
+    if scope not in ("total", "train", "validation", "test"):
+        raise ValueError("Choose a listed example count scope.")
     if minimum is not None:
         if type(minimum) is not int or not 1 <= minimum <= 1_000_000_000:
             raise ValueError("Minimum examples must be a whole number between 1 and 1 billion.")
         cleaned["minimum"] = minimum
+        if scope != "total":
+            cleaned["sample_scope"] = scope
     use_ai = payload.get("use_ai", False)
     if type(use_ai) is not bool:
         raise ValueError("The AI review setting must be true or false.")
@@ -96,9 +101,14 @@ def evidence_for(entry):
 def requirement_checks(entry, filters):
     checks = []
     for field, required in filters.items():
+        if field == "sample_scope":
+            continue
         if field == "minimum":
             label = f"At least {required:,} examples"
-            value = entry["samples"]
+            scope = filters.get("sample_scope", "total")
+            if scope != "total":
+                label = f"At least {required:,} {scope} examples"
+            value = entry["samples"] if scope == "total" else entry.get("splits", {}).get(scope)
             matches = value is not None and value >= required
             observed = f"{value:,} examples" if value is not None else None
         elif field == "task":
@@ -110,6 +120,7 @@ def requirement_checks(entry, filters):
             value = observed = entry[field]
             matches = value is not None and (value == required or required == "Documented")
         checks.append({
+            "field": field,
             "label": label, "observed": observed,
             "status": "unknown" if value is None else "pass" if matches else "fail",
             "evidence": field if field in ("access", "license") else "overview",

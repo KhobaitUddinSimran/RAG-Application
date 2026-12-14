@@ -14,7 +14,9 @@ Open [Dataset Scout](http://127.0.0.1:8000). Try **Clothing images**, **SMS spam
 
 ### Search online
 
-Enter a short dataset topic such as `mnist`, enable **Search online**, and select **Find datasets**. Dataset Scout searches [Hugging Face](https://huggingface.co/docs/hub/api) and [Zenodo](https://developers.zenodo.org/#records) concurrently and shows each source's status. It returns up to one Hugging Face candidate and three Zenodo candidates alongside local matches. Results with the same explicit version DOI share one card. Open **Source evidence** for the Hugging Face dataset card or the Zenodo record description. Online discovery works without an API key. Structured properties for live results remain unverified.
+Enter a short dataset topic such as `mnist`, enable **Search online**, and select **Find datasets**. Dataset Scout searches [Hugging Face](https://huggingface.co/docs/hub/api) and [Zenodo](https://developers.zenodo.org/#records) concurrently and shows each source's status. It returns up to one Hugging Face candidate and three Zenodo candidates alongside local matches. Results with the same explicit version DOI share one card. Open **Source evidence** for the Hugging Face dataset card or the Zenodo record description. Online discovery and filter checks work without an API key.
+
+Filter checks link to available publisher declarations. Hugging Face count checks use documented splits for a single configuration. Use **Example count scope** to choose total, training, validation, or test examples. Zenodo checks supported record licenses and explicit access metadata. Missing facts, ambiguous counts, and disagreements between merged records stay unverified. The checks assess the cited metadata and do not download dataset files.
 
 ### Enable the LLM
 
