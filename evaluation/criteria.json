@@ -1,0 +1,13 @@
+[
+  {"candidate":"fashion-mnist","filters":{"modality":"Image","task":"Classification","license":"MIT","access":"Public download","minimum":50000},"expected":{"modality":"pass","task":"pass","license":"pass","access":"pass","minimum":"pass"}},
+  {"candidate":"fashion-mnist","filters":{"modality":"Text","task":"Forecasting","license":"CC BY 4.0","access":"Public download","minimum":80000},"expected":{"modality":"fail","task":"fail","license":"fail","access":"pass","minimum":"fail"}},
+  {"candidate":"kmnist","filters":{"modality":"Image","task":"Classification","license":"CC BY-SA 4.0","access":"Public download","minimum":70000},"expected":{"modality":"pass","task":"pass","license":"pass","access":"pass","minimum":"pass"}},
+  {"candidate":"cifar-10","filters":{"modality":"Image","task":"Classification","license":"Documented","access":"Public download","minimum":10000,"sample_scope":"test"},"expected":{"modality":"pass","task":"pass","license":"unknown","access":"pass","minimum":"unknown"}},
+  {"candidate":"sms-spam","filters":{"modality":"Text","task":"Classification","license":"CC BY 4.0","access":"Public download","minimum":5000},"expected":{"modality":"pass","task":"pass","license":"pass","access":"pass","minimum":"pass"}},
+  {"candidate":"sentiment-sentences","filters":{"modality":"Text","task":"Classification","license":"MIT","access":"Public download","minimum":4000},"expected":{"modality":"pass","task":"pass","license":"fail","access":"pass","minimum":"fail"}},
+  {"candidate":"bike-sharing","filters":{"modality":"Time series","task":"Forecasting","license":"CC BY 4.0","access":"Public download","minimum":17000},"expected":{"modality":"pass","task":"pass","license":"pass","access":"pass","minimum":"pass"}},
+  {"candidate":"bank-marketing","filters":{"modality":"Tabular","task":"Regression","license":"CC BY 4.0","access":"Public download","minimum":50000},"expected":{"modality":"pass","task":"fail","license":"pass","access":"pass","minimum":"fail"}},
+  {"candidate":"dry-bean","filters":{"modality":"Image","task":"Classification","license":"CC BY 4.0","access":"Public download","minimum":13000},"expected":{"modality":"fail","task":"pass","license":"pass","access":"pass","minimum":"pass"}},
+  {"candidate":"adult","filters":{"modality":"Tabular","task":"Classification","license":"Documented","access":"Public download","minimum":48000},"expected":{"modality":"pass","task":"pass","license":"pass","access":"pass","minimum":"pass"}},
+  {"query":"mnist-named","candidate":"huggingface:ylecun/mnist","expected":{"license":"pass","minimum":"pass"}}
+]

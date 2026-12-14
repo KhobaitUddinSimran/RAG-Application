@@ -41,6 +41,8 @@ Add entries in [data/catalog.json](data/catalog.json) and restart the server to 
 
 ## Verification
 
+The [discovery benchmark](evaluation/README.md) documents 20 fixed searches, the local and online ranking baselines, 52 labeled requirement checks, provider timeouts, and failure examples. Replay the frozen report without an API key using `python3 -m evaluation.benchmark`.
+
 ```sh
 python3 -m unittest -v
 ```

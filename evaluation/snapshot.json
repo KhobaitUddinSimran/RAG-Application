@@ -1,0 +1,1634 @@
+{
+  "captured_at": "2026-12-14T18:25:08+00:00",
+  "runtime": "3.13.3 / Darwin arm64",
+  "catalog_sha256": "3698455a0e0c3ab138b0a771afcfefc5b9b09dcb2ae0659f6c5646fd2cd26002",
+  "queries_sha256": "11f5589199d77c669bc8a4647b201923012c8d4f731bf97d630f8f2e3a2e322c",
+  "runs": {
+    "mnist-named": {
+      "elapsed_ms": 2419,
+      "fetch_calls": 4,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "ok",
+          "found": 2,
+          "cards_read": 1,
+          "elapsed_ms": 2419
+        },
+        {
+          "name": "Zenodo",
+          "status": "ok",
+          "found": 5,
+          "elapsed_ms": 1442
+        }
+      ],
+      "candidates": [
+        {
+          "id": "huggingface:ylecun/mnist",
+          "url": "https://huggingface.co/datasets/ylecun/mnist",
+          "fit": "match",
+          "checks": [
+            {
+              "field": "license",
+              "label": "MIT",
+              "observed": "MIT",
+              "status": "pass",
+              "evidence": "license",
+              "evidence_ids": [
+                "license_1"
+              ]
+            },
+            {
+              "field": "minimum",
+              "label": "At least 50,000 examples",
+              "observed": "70,000 examples",
+              "status": "pass",
+              "evidence": "overview",
+              "evidence_ids": [
+                "samples_1"
+              ]
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Hugging Face",
+              "url": "https://huggingface.co/datasets/ylecun/mnist",
+              "id": "huggingface:ylecun/mnist"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://huggingface.co/datasets/ylecun/mnist/blob/77f3279092a1c1579b2250db8eafed0ad422088c/README.md",
+            "tasks_1": "https://huggingface.co/datasets/ylecun/mnist/blob/77f3279092a1c1579b2250db8eafed0ad422088c/README.md",
+            "modality_1": "https://huggingface.co/datasets/ylecun/mnist/blob/77f3279092a1c1579b2250db8eafed0ad422088c/README.md",
+            "access_1": "https://huggingface.co/datasets/ylecun/mnist",
+            "samples_train_1": "https://huggingface.co/datasets/ylecun/mnist/blob/77f3279092a1c1579b2250db8eafed0ad422088c/README.md",
+            "samples_test_1": "https://huggingface.co/datasets/ylecun/mnist/blob/77f3279092a1c1579b2250db8eafed0ad422088c/README.md",
+            "samples_1": "https://huggingface.co/datasets/ylecun/mnist/blob/77f3279092a1c1579b2250db8eafed0ad422088c/README.md"
+          }
+        },
+        {
+          "id": "zenodo:21131944",
+          "url": "https://zenodo.org/records/21131944",
+          "fit": "miss",
+          "checks": [
+            {
+              "field": "license",
+              "label": "MIT",
+              "observed": "CC BY 4.0",
+              "status": "fail",
+              "evidence": "license",
+              "evidence_ids": [
+                "license_1"
+              ]
+            },
+            {
+              "field": "minimum",
+              "label": "At least 50,000 examples",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/21131944",
+              "id": "zenodo:21131944"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/21131944",
+            "access_1": "https://zenodo.org/records/21131944"
+          }
+        },
+        {
+          "id": "zenodo:8104408",
+          "url": "https://zenodo.org/records/8104408",
+          "fit": "miss",
+          "checks": [
+            {
+              "field": "license",
+              "label": "MIT",
+              "observed": "CC BY 4.0",
+              "status": "fail",
+              "evidence": "license",
+              "evidence_ids": [
+                "license_1"
+              ]
+            },
+            {
+              "field": "minimum",
+              "label": "At least 50,000 examples",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/8104408",
+              "id": "zenodo:8104408"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/8104408",
+            "access_1": "https://zenodo.org/records/8104408"
+          }
+        },
+        {
+          "id": "zenodo:12759284",
+          "url": "https://zenodo.org/records/12759284",
+          "fit": "miss",
+          "checks": [
+            {
+              "field": "license",
+              "label": "MIT",
+              "observed": "CC BY 4.0",
+              "status": "fail",
+              "evidence": "license",
+              "evidence_ids": [
+                "license_1"
+              ]
+            },
+            {
+              "field": "minimum",
+              "label": "At least 50,000 examples",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/12759284",
+              "id": "zenodo:12759284"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/12759284",
+            "access_1": "https://zenodo.org/records/12759284"
+          }
+        }
+      ]
+    },
+    "mnist-topic": {
+      "elapsed_ms": 4496,
+      "fetch_calls": 4,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "partial",
+          "found": 5,
+          "cards_read": 0,
+          "elapsed_ms": 1209
+        },
+        {
+          "name": "Zenodo",
+          "status": "timeout",
+          "found": 0,
+          "elapsed_ms": 4496
+        }
+      ],
+      "candidates": [
+        {
+          "id": "huggingface:aipanjab/handwritten-digits",
+          "url": "https://huggingface.co/datasets/aipanjab/handwritten-digits",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Hugging Face",
+              "url": "https://huggingface.co/datasets/aipanjab/handwritten-digits",
+              "id": "huggingface:aipanjab/handwritten-digits"
+            }
+          ],
+          "evidence_urls": {
+            "tasks_1": "https://huggingface.co/datasets/aipanjab/handwritten-digits/blob/2c219077f5b98ab77042d99942153a4a49cb5c08/README.md",
+            "modality_1": "https://huggingface.co/datasets/aipanjab/handwritten-digits/blob/2c219077f5b98ab77042d99942153a4a49cb5c08/README.md",
+            "access_1": "https://huggingface.co/datasets/aipanjab/handwritten-digits",
+            "samples_train_1": "https://huggingface.co/datasets/aipanjab/handwritten-digits/blob/2c219077f5b98ab77042d99942153a4a49cb5c08/README.md",
+            "samples_test_1": "https://huggingface.co/datasets/aipanjab/handwritten-digits/blob/2c219077f5b98ab77042d99942153a4a49cb5c08/README.md",
+            "samples_1": "https://huggingface.co/datasets/aipanjab/handwritten-digits/blob/2c219077f5b98ab77042d99942153a4a49cb5c08/README.md"
+          }
+        }
+      ]
+    },
+    "fashion-named": {
+      "elapsed_ms": 2981,
+      "fetch_calls": 4,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "ok",
+          "found": 5,
+          "cards_read": 1,
+          "elapsed_ms": 1189
+        },
+        {
+          "name": "Zenodo",
+          "status": "ok",
+          "found": 5,
+          "elapsed_ms": 2980
+        }
+      ],
+      "candidates": [
+        {
+          "id": "huggingface:zalando-datasets/fashion_mnist",
+          "url": "https://huggingface.co/datasets/zalando-datasets/fashion_mnist",
+          "fit": "match",
+          "checks": [
+            {
+              "field": "modality",
+              "label": "Image",
+              "observed": "Image",
+              "status": "pass",
+              "evidence": "overview",
+              "evidence_ids": [
+                "modality_1"
+              ]
+            },
+            {
+              "field": "license",
+              "label": "MIT",
+              "observed": "MIT",
+              "status": "pass",
+              "evidence": "license",
+              "evidence_ids": [
+                "license_1"
+              ]
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Hugging Face",
+              "url": "https://huggingface.co/datasets/zalando-datasets/fashion_mnist",
+              "id": "huggingface:zalando-datasets/fashion_mnist"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://huggingface.co/datasets/zalando-datasets/fashion_mnist/blob/531be5e2ccc9dba0c201ad3ae567a4f3d16ecdd2/README.md",
+            "tasks_1": "https://huggingface.co/datasets/zalando-datasets/fashion_mnist/blob/531be5e2ccc9dba0c201ad3ae567a4f3d16ecdd2/README.md",
+            "modality_1": "https://huggingface.co/datasets/zalando-datasets/fashion_mnist/blob/531be5e2ccc9dba0c201ad3ae567a4f3d16ecdd2/README.md",
+            "access_1": "https://huggingface.co/datasets/zalando-datasets/fashion_mnist",
+            "samples_train_1": "https://huggingface.co/datasets/zalando-datasets/fashion_mnist/blob/531be5e2ccc9dba0c201ad3ae567a4f3d16ecdd2/README.md",
+            "samples_test_1": "https://huggingface.co/datasets/zalando-datasets/fashion_mnist/blob/531be5e2ccc9dba0c201ad3ae567a4f3d16ecdd2/README.md",
+            "samples_1": "https://huggingface.co/datasets/zalando-datasets/fashion_mnist/blob/531be5e2ccc9dba0c201ad3ae567a4f3d16ecdd2/README.md"
+          }
+        },
+        {
+          "id": "zenodo:21131944",
+          "url": "https://zenodo.org/records/21131944",
+          "fit": "miss",
+          "checks": [
+            {
+              "field": "modality",
+              "label": "Image",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            },
+            {
+              "field": "license",
+              "label": "MIT",
+              "observed": "CC BY 4.0",
+              "status": "fail",
+              "evidence": "license",
+              "evidence_ids": [
+                "license_1"
+              ]
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/21131944",
+              "id": "zenodo:21131944"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/21131944",
+            "access_1": "https://zenodo.org/records/21131944"
+          }
+        },
+        {
+          "id": "zenodo:25023440",
+          "url": "https://zenodo.org/records/25023440",
+          "fit": "miss",
+          "checks": [
+            {
+              "field": "modality",
+              "label": "Image",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            },
+            {
+              "field": "license",
+              "label": "MIT",
+              "observed": "CC BY SA 3.0",
+              "status": "fail",
+              "evidence": "license",
+              "evidence_ids": [
+                "license_1"
+              ]
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/25023440",
+              "id": "zenodo:25023440"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/25023440",
+            "access_1": "https://zenodo.org/records/25023440"
+          }
+        },
+        {
+          "id": "zenodo:15187793",
+          "url": "https://zenodo.org/records/15187793",
+          "fit": "unknown",
+          "checks": [
+            {
+              "field": "modality",
+              "label": "Image",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            },
+            {
+              "field": "license",
+              "label": "MIT",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "license",
+              "evidence_ids": []
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/15187793",
+              "id": "zenodo:15187793"
+            }
+          ],
+          "evidence_urls": {
+            "access_1": "https://zenodo.org/records/15187793"
+          }
+        }
+      ]
+    },
+    "fashion-topic": {
+      "elapsed_ms": 2850,
+      "fetch_calls": 2,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "empty",
+          "found": 0,
+          "cards_read": 0,
+          "elapsed_ms": 446
+        },
+        {
+          "name": "Zenodo",
+          "status": "ok",
+          "found": 5,
+          "elapsed_ms": 2849
+        }
+      ],
+      "candidates": [
+        {
+          "id": "zenodo:21378938",
+          "url": "https://zenodo.org/records/21378938",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/21378938",
+              "id": "zenodo:21378938"
+            }
+          ],
+          "evidence_urls": {
+            "access_1": "https://zenodo.org/records/21378938"
+          }
+        },
+        {
+          "id": "zenodo:21488804",
+          "url": "https://zenodo.org/records/21488804",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/21488804",
+              "id": "zenodo:21488804"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/21488804",
+            "access_1": "https://zenodo.org/records/21488804"
+          }
+        },
+        {
+          "id": "zenodo:19668668",
+          "url": "https://zenodo.org/records/19668668",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/19668668",
+              "id": "zenodo:19668668"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/19668668",
+            "access_1": "https://zenodo.org/records/19668668"
+          }
+        }
+      ]
+    },
+    "kmnist": {
+      "elapsed_ms": 1542,
+      "fetch_calls": 2,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "empty",
+          "found": 0,
+          "cards_read": 0,
+          "elapsed_ms": 309
+        },
+        {
+          "name": "Zenodo",
+          "status": "ok",
+          "found": 5,
+          "elapsed_ms": 1541
+        }
+      ],
+      "candidates": [
+        {
+          "id": "zenodo:18765466",
+          "url": "https://zenodo.org/records/18765466",
+          "fit": "miss",
+          "checks": [
+            {
+              "field": "license",
+              "label": "CC BY-SA 4.0",
+              "observed": "CC BY SA 4.0",
+              "status": "fail",
+              "evidence": "license",
+              "evidence_ids": [
+                "license_1"
+              ]
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/18765466",
+              "id": "zenodo:18765466"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/18765466",
+            "access_1": "https://zenodo.org/records/18765466"
+          }
+        },
+        {
+          "id": "zenodo:21131944",
+          "url": "https://zenodo.org/records/21131944",
+          "fit": "miss",
+          "checks": [
+            {
+              "field": "license",
+              "label": "CC BY-SA 4.0",
+              "observed": "CC BY 4.0",
+              "status": "fail",
+              "evidence": "license",
+              "evidence_ids": [
+                "license_1"
+              ]
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/21131944",
+              "id": "zenodo:21131944"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/21131944",
+            "access_1": "https://zenodo.org/records/21131944"
+          }
+        },
+        {
+          "id": "zenodo:8104408",
+          "url": "https://zenodo.org/records/8104408",
+          "fit": "miss",
+          "checks": [
+            {
+              "field": "license",
+              "label": "CC BY-SA 4.0",
+              "observed": "CC BY 4.0",
+              "status": "fail",
+              "evidence": "license",
+              "evidence_ids": [
+                "license_1"
+              ]
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/8104408",
+              "id": "zenodo:8104408"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/8104408",
+            "access_1": "https://zenodo.org/records/8104408"
+          }
+        }
+      ]
+    },
+    "cifar": {
+      "elapsed_ms": 4524,
+      "fetch_calls": 4,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "ok",
+          "found": 5,
+          "cards_read": 1,
+          "elapsed_ms": 940
+        },
+        {
+          "name": "Zenodo",
+          "status": "timeout",
+          "found": 0,
+          "elapsed_ms": 4523
+        }
+      ],
+      "candidates": [
+        {
+          "id": "huggingface:uoft-cs/cifar10",
+          "url": "https://huggingface.co/datasets/uoft-cs/cifar10",
+          "fit": "unknown",
+          "checks": [
+            {
+              "field": "license",
+              "label": "Documented license",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "license",
+              "evidence_ids": []
+            },
+            {
+              "field": "minimum",
+              "label": "At least 10,000 test examples",
+              "observed": "10,000 examples",
+              "status": "pass",
+              "evidence": "overview",
+              "evidence_ids": [
+                "samples_test_1"
+              ]
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Hugging Face",
+              "url": "https://huggingface.co/datasets/uoft-cs/cifar10",
+              "id": "huggingface:uoft-cs/cifar10"
+            }
+          ],
+          "evidence_urls": {
+            "tasks_1": "https://huggingface.co/datasets/uoft-cs/cifar10/blob/0b2714987fa478483af9968de7c934580d0bb9a2/README.md",
+            "modality_1": "https://huggingface.co/datasets/uoft-cs/cifar10/blob/0b2714987fa478483af9968de7c934580d0bb9a2/README.md",
+            "access_1": "https://huggingface.co/datasets/uoft-cs/cifar10",
+            "samples_train_1": "https://huggingface.co/datasets/uoft-cs/cifar10/blob/0b2714987fa478483af9968de7c934580d0bb9a2/README.md",
+            "samples_test_1": "https://huggingface.co/datasets/uoft-cs/cifar10/blob/0b2714987fa478483af9968de7c934580d0bb9a2/README.md",
+            "samples_1": "https://huggingface.co/datasets/uoft-cs/cifar10/blob/0b2714987fa478483af9968de7c934580d0bb9a2/README.md"
+          }
+        }
+      ]
+    },
+    "sms": {
+      "elapsed_ms": 2573,
+      "fetch_calls": 4,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "ok",
+          "found": 5,
+          "cards_read": 1,
+          "elapsed_ms": 1275
+        },
+        {
+          "name": "Zenodo",
+          "status": "ok",
+          "found": 5,
+          "elapsed_ms": 2572
+        }
+      ],
+      "candidates": [
+        {
+          "id": "huggingface:ucirvine/sms_spam",
+          "url": "https://huggingface.co/datasets/ucirvine/sms_spam",
+          "fit": "match",
+          "checks": [
+            {
+              "field": "modality",
+              "label": "Text",
+              "observed": "Text",
+              "status": "pass",
+              "evidence": "overview",
+              "evidence_ids": [
+                "modality_1"
+              ]
+            },
+            {
+              "field": "minimum",
+              "label": "At least 5,000 examples",
+              "observed": "5,574 examples",
+              "status": "pass",
+              "evidence": "overview",
+              "evidence_ids": [
+                "samples_1"
+              ]
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Hugging Face",
+              "url": "https://huggingface.co/datasets/ucirvine/sms_spam",
+              "id": "huggingface:ucirvine/sms_spam"
+            }
+          ],
+          "evidence_urls": {
+            "tasks_1": "https://huggingface.co/datasets/ucirvine/sms_spam/blob/cae486f927c250fe1d4a5b55f11357964ed1646c/README.md",
+            "modality_1": "https://huggingface.co/datasets/ucirvine/sms_spam/blob/cae486f927c250fe1d4a5b55f11357964ed1646c/README.md",
+            "access_1": "https://huggingface.co/datasets/ucirvine/sms_spam",
+            "samples_train_1": "https://huggingface.co/datasets/ucirvine/sms_spam/blob/cae486f927c250fe1d4a5b55f11357964ed1646c/README.md",
+            "samples_1": "https://huggingface.co/datasets/ucirvine/sms_spam/blob/cae486f927c250fe1d4a5b55f11357964ed1646c/README.md"
+          }
+        },
+        {
+          "id": "zenodo:7832188",
+          "url": "https://zenodo.org/records/7832188",
+          "fit": "unknown",
+          "checks": [
+            {
+              "field": "modality",
+              "label": "Text",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            },
+            {
+              "field": "minimum",
+              "label": "At least 5,000 examples",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/7832188",
+              "id": "zenodo:7832188"
+            }
+          ],
+          "evidence_urls": {
+            "access_1": "https://zenodo.org/records/7832188"
+          }
+        },
+        {
+          "id": "zenodo:24635921",
+          "url": "https://zenodo.org/records/24635921",
+          "fit": "unknown",
+          "checks": [
+            {
+              "field": "modality",
+              "label": "Text",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            },
+            {
+              "field": "minimum",
+              "label": "At least 5,000 examples",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/24635921",
+              "id": "zenodo:24635921"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/24635921",
+            "access_1": "https://zenodo.org/records/24635921"
+          }
+        },
+        {
+          "id": "zenodo:23374309",
+          "url": "https://zenodo.org/records/23374309",
+          "fit": "unknown",
+          "checks": [
+            {
+              "field": "modality",
+              "label": "Text",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            },
+            {
+              "field": "minimum",
+              "label": "At least 5,000 examples",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/23374309",
+              "id": "zenodo:23374309"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/23374309",
+            "access_1": "https://zenodo.org/records/23374309"
+          }
+        }
+      ]
+    },
+    "reviews": {
+      "elapsed_ms": 2340,
+      "fetch_calls": 2,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "empty",
+          "found": 0,
+          "cards_read": 0,
+          "elapsed_ms": 316
+        },
+        {
+          "name": "Zenodo",
+          "status": "ok",
+          "found": 5,
+          "elapsed_ms": 2339
+        }
+      ],
+      "candidates": [
+        {
+          "id": "zenodo:6348894",
+          "url": "https://zenodo.org/records/6348894",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/6348894",
+              "id": "zenodo:6348894"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/6348894",
+            "access_1": "https://zenodo.org/records/6348894"
+          }
+        },
+        {
+          "id": "zenodo:18723813",
+          "url": "https://zenodo.org/records/18723813",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/18723813",
+              "id": "zenodo:18723813"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/18723813",
+            "access_1": "https://zenodo.org/records/18723813"
+          }
+        },
+        {
+          "id": "zenodo:15708101",
+          "url": "https://zenodo.org/records/15708101",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/15708101",
+              "id": "zenodo:15708101"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/15708101",
+            "access_1": "https://zenodo.org/records/15708101"
+          }
+        }
+      ]
+    },
+    "imdb": {
+      "elapsed_ms": 4540,
+      "fetch_calls": 4,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "ok",
+          "found": 4,
+          "cards_read": 1,
+          "elapsed_ms": 1086
+        },
+        {
+          "name": "Zenodo",
+          "status": "timeout",
+          "found": 0,
+          "elapsed_ms": 4539
+        }
+      ],
+      "candidates": [
+        {
+          "id": "huggingface:stanfordnlp/imdb",
+          "url": "https://huggingface.co/datasets/stanfordnlp/imdb",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Hugging Face",
+              "url": "https://huggingface.co/datasets/stanfordnlp/imdb",
+              "id": "huggingface:stanfordnlp/imdb"
+            }
+          ],
+          "evidence_urls": {
+            "tasks_1": "https://huggingface.co/datasets/stanfordnlp/imdb/blob/e6281661ce1c48d982bc483cf8a173c1bbeb5d31/README.md",
+            "modality_1": "https://huggingface.co/datasets/stanfordnlp/imdb/blob/e6281661ce1c48d982bc483cf8a173c1bbeb5d31/README.md",
+            "access_1": "https://huggingface.co/datasets/stanfordnlp/imdb",
+            "samples_train_1": "https://huggingface.co/datasets/stanfordnlp/imdb/blob/e6281661ce1c48d982bc483cf8a173c1bbeb5d31/README.md",
+            "samples_test_1": "https://huggingface.co/datasets/stanfordnlp/imdb/blob/e6281661ce1c48d982bc483cf8a173c1bbeb5d31/README.md"
+          }
+        }
+      ]
+    },
+    "ag-news": {
+      "elapsed_ms": 3909,
+      "fetch_calls": 4,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "ok",
+          "found": 2,
+          "cards_read": 1,
+          "elapsed_ms": 1224
+        },
+        {
+          "name": "Zenodo",
+          "status": "ok",
+          "found": 5,
+          "elapsed_ms": 3908
+        }
+      ],
+      "candidates": [
+        {
+          "id": "huggingface:fancyzhx/ag_news",
+          "url": "https://huggingface.co/datasets/fancyzhx/ag_news",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Hugging Face",
+              "url": "https://huggingface.co/datasets/fancyzhx/ag_news",
+              "id": "huggingface:fancyzhx/ag_news"
+            }
+          ],
+          "evidence_urls": {
+            "tasks_1": "https://huggingface.co/datasets/fancyzhx/ag_news/blob/eb185aade064a813bc0b7f42de02595523103ca4/README.md",
+            "modality_1": "https://huggingface.co/datasets/fancyzhx/ag_news/blob/eb185aade064a813bc0b7f42de02595523103ca4/README.md",
+            "access_1": "https://huggingface.co/datasets/fancyzhx/ag_news",
+            "samples_train_1": "https://huggingface.co/datasets/fancyzhx/ag_news/blob/eb185aade064a813bc0b7f42de02595523103ca4/README.md",
+            "samples_test_1": "https://huggingface.co/datasets/fancyzhx/ag_news/blob/eb185aade064a813bc0b7f42de02595523103ca4/README.md",
+            "samples_1": "https://huggingface.co/datasets/fancyzhx/ag_news/blob/eb185aade064a813bc0b7f42de02595523103ca4/README.md"
+          }
+        },
+        {
+          "id": "zenodo:23889686",
+          "url": "https://zenodo.org/records/23889686",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/23889686",
+              "id": "zenodo:23889686"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/23889686",
+            "access_1": "https://zenodo.org/records/23889686"
+          }
+        },
+        {
+          "id": "zenodo:3257461",
+          "url": "https://zenodo.org/records/3257461",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/3257461",
+              "id": "zenodo:3257461"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/3257461",
+            "access_1": "https://zenodo.org/records/3257461"
+          }
+        },
+        {
+          "id": "zenodo:24019899",
+          "url": "https://zenodo.org/records/24019899",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/24019899",
+              "id": "zenodo:24019899"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/24019899",
+            "access_1": "https://zenodo.org/records/24019899"
+          }
+        }
+      ]
+    },
+    "go-emotions": {
+      "elapsed_ms": 1589,
+      "fetch_calls": 4,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "ok",
+          "found": 2,
+          "cards_read": 1,
+          "elapsed_ms": 1060
+        },
+        {
+          "name": "Zenodo",
+          "status": "ok",
+          "found": 5,
+          "elapsed_ms": 1588
+        }
+      ],
+      "candidates": [
+        {
+          "id": "huggingface:google-research-datasets/go_emotions",
+          "url": "https://huggingface.co/datasets/google-research-datasets/go_emotions",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Hugging Face",
+              "url": "https://huggingface.co/datasets/google-research-datasets/go_emotions",
+              "id": "huggingface:google-research-datasets/go_emotions"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://huggingface.co/datasets/google-research-datasets/go_emotions/blob/add492243ff905527e67aeb8b80c082af02207c3/README.md",
+            "tasks_1": "https://huggingface.co/datasets/google-research-datasets/go_emotions/blob/add492243ff905527e67aeb8b80c082af02207c3/README.md",
+            "modality_1": "https://huggingface.co/datasets/google-research-datasets/go_emotions/blob/add492243ff905527e67aeb8b80c082af02207c3/README.md",
+            "access_1": "https://huggingface.co/datasets/google-research-datasets/go_emotions"
+          }
+        },
+        {
+          "id": "zenodo:4613146",
+          "url": "https://zenodo.org/records/4613146",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/4613146",
+              "id": "zenodo:4613146"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/4613146",
+            "access_1": "https://zenodo.org/records/4613146"
+          }
+        },
+        {
+          "id": "zenodo:8296750",
+          "url": "https://zenodo.org/records/8296750",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/8296750",
+              "id": "zenodo:8296750"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/8296750",
+            "access_1": "https://zenodo.org/records/8296750"
+          }
+        },
+        {
+          "id": "zenodo:4012661",
+          "url": "https://zenodo.org/records/4012661",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/4012661",
+              "id": "zenodo:4012661"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/4012661",
+            "access_1": "https://zenodo.org/records/4012661"
+          }
+        }
+      ]
+    },
+    "squad": {
+      "elapsed_ms": 3383,
+      "fetch_calls": 4,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "ok",
+          "found": 4,
+          "cards_read": 1,
+          "elapsed_ms": 969
+        },
+        {
+          "name": "Zenodo",
+          "status": "ok",
+          "found": 5,
+          "elapsed_ms": 3382
+        }
+      ],
+      "candidates": [
+        {
+          "id": "huggingface:rajpurkar/squad_v2",
+          "url": "https://huggingface.co/datasets/rajpurkar/squad_v2",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Hugging Face",
+              "url": "https://huggingface.co/datasets/rajpurkar/squad_v2",
+              "id": "huggingface:rajpurkar/squad_v2"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://huggingface.co/datasets/rajpurkar/squad_v2/blob/3ffb306f725f7d2ce8394bc1873b24868140c412/README.md",
+            "access_1": "https://huggingface.co/datasets/rajpurkar/squad_v2",
+            "samples_train_1": "https://huggingface.co/datasets/rajpurkar/squad_v2/blob/3ffb306f725f7d2ce8394bc1873b24868140c412/README.md",
+            "samples_validation_1": "https://huggingface.co/datasets/rajpurkar/squad_v2/blob/3ffb306f725f7d2ce8394bc1873b24868140c412/README.md",
+            "samples_1": "https://huggingface.co/datasets/rajpurkar/squad_v2/blob/3ffb306f725f7d2ce8394bc1873b24868140c412/README.md"
+          }
+        },
+        {
+          "id": "zenodo:6669801",
+          "url": "https://zenodo.org/records/6669801",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/6669801",
+              "id": "zenodo:6669801"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/6669801",
+            "access_1": "https://zenodo.org/records/6669801"
+          }
+        },
+        {
+          "id": "zenodo:24686700",
+          "url": "https://zenodo.org/records/24686700",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/24686700",
+              "id": "zenodo:24686700"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/24686700",
+            "access_1": "https://zenodo.org/records/24686700"
+          }
+        },
+        {
+          "id": "zenodo:22806141",
+          "url": "https://zenodo.org/records/22806141",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/22806141",
+              "id": "zenodo:22806141"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/22806141",
+            "access_1": "https://zenodo.org/records/22806141"
+          }
+        }
+      ]
+    },
+    "glue": {
+      "elapsed_ms": 2520,
+      "fetch_calls": 4,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "ok",
+          "found": 2,
+          "cards_read": 1,
+          "elapsed_ms": 1138
+        },
+        {
+          "name": "Zenodo",
+          "status": "ok",
+          "found": 5,
+          "elapsed_ms": 2519
+        }
+      ],
+      "candidates": [
+        {
+          "id": "huggingface:nyu-mll/glue",
+          "url": "https://huggingface.co/datasets/nyu-mll/glue",
+          "fit": "unknown",
+          "checks": [
+            {
+              "field": "minimum",
+              "label": "At least 50,000 examples",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Hugging Face",
+              "url": "https://huggingface.co/datasets/nyu-mll/glue",
+              "id": "huggingface:nyu-mll/glue"
+            }
+          ],
+          "evidence_urls": {
+            "tasks_1": "https://huggingface.co/datasets/nyu-mll/glue/blob/bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c/README.md",
+            "modality_1": "https://huggingface.co/datasets/nyu-mll/glue/blob/bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c/README.md",
+            "access_1": "https://huggingface.co/datasets/nyu-mll/glue"
+          }
+        },
+        {
+          "id": "zenodo:7729080",
+          "url": "https://zenodo.org/records/7729080",
+          "fit": "unknown",
+          "checks": [
+            {
+              "field": "minimum",
+              "label": "At least 50,000 examples",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/7729080",
+              "id": "zenodo:7729080"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/7729080",
+            "access_1": "https://zenodo.org/records/7729080"
+          }
+        },
+        {
+          "id": "zenodo:10521618",
+          "url": "https://zenodo.org/records/10521618",
+          "fit": "unknown",
+          "checks": [
+            {
+              "field": "minimum",
+              "label": "At least 50,000 examples",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/10521618",
+              "id": "zenodo:10521618"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/10521618",
+            "access_1": "https://zenodo.org/records/10521618"
+          }
+        },
+        {
+          "id": "zenodo:19304507",
+          "url": "https://zenodo.org/records/19304507",
+          "fit": "unknown",
+          "checks": [
+            {
+              "field": "minimum",
+              "label": "At least 50,000 examples",
+              "observed": null,
+              "status": "unknown",
+              "evidence": "overview",
+              "evidence_ids": []
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/19304507",
+              "id": "zenodo:19304507"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/19304507",
+            "access_1": "https://zenodo.org/records/19304507"
+          }
+        }
+      ]
+    },
+    "ai2-arc": {
+      "elapsed_ms": 1358,
+      "fetch_calls": 4,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "ok",
+          "found": 3,
+          "cards_read": 1,
+          "elapsed_ms": 943
+        },
+        {
+          "name": "Zenodo",
+          "status": "ok",
+          "found": 5,
+          "elapsed_ms": 1357
+        }
+      ],
+      "candidates": [
+        {
+          "id": "huggingface:allenai/ai2_arc",
+          "url": "https://huggingface.co/datasets/allenai/ai2_arc",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Hugging Face",
+              "url": "https://huggingface.co/datasets/allenai/ai2_arc",
+              "id": "huggingface:allenai/ai2_arc"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://huggingface.co/datasets/allenai/ai2_arc/blob/210d026faf9955653af8916fad021475a3f00453/README.md",
+            "access_1": "https://huggingface.co/datasets/allenai/ai2_arc"
+          }
+        },
+        {
+          "id": "zenodo:19511599",
+          "url": "https://zenodo.org/records/19511599",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/19511599",
+              "id": "zenodo:19511599"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/19511599",
+            "access_1": "https://zenodo.org/records/19511599"
+          }
+        },
+        {
+          "id": "zenodo:25135953",
+          "url": "https://zenodo.org/records/25135953",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/25135953",
+              "id": "zenodo:25135953"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/25135953",
+            "access_1": "https://zenodo.org/records/25135953"
+          }
+        },
+        {
+          "id": "zenodo:7148198",
+          "url": "https://zenodo.org/records/7148198",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/7148198",
+              "id": "zenodo:7148198"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/7148198",
+            "access_1": "https://zenodo.org/records/7148198"
+          }
+        }
+      ]
+    },
+    "boolq": {
+      "elapsed_ms": 3376,
+      "fetch_calls": 4,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "ok",
+          "found": 4,
+          "cards_read": 1,
+          "elapsed_ms": 949
+        },
+        {
+          "name": "Zenodo",
+          "status": "ok",
+          "found": 5,
+          "elapsed_ms": 3374
+        }
+      ],
+      "candidates": [
+        {
+          "id": "huggingface:google/boolq",
+          "url": "https://huggingface.co/datasets/google/boolq",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Hugging Face",
+              "url": "https://huggingface.co/datasets/google/boolq",
+              "id": "huggingface:google/boolq"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://huggingface.co/datasets/google/boolq/blob/35b264d03638db9f4ce671b711558bf7ff0f80d5/README.md",
+            "tasks_1": "https://huggingface.co/datasets/google/boolq/blob/35b264d03638db9f4ce671b711558bf7ff0f80d5/README.md",
+            "modality_1": "https://huggingface.co/datasets/google/boolq/blob/35b264d03638db9f4ce671b711558bf7ff0f80d5/README.md",
+            "access_1": "https://huggingface.co/datasets/google/boolq",
+            "samples_train_1": "https://huggingface.co/datasets/google/boolq/blob/35b264d03638db9f4ce671b711558bf7ff0f80d5/README.md",
+            "samples_validation_1": "https://huggingface.co/datasets/google/boolq/blob/35b264d03638db9f4ce671b711558bf7ff0f80d5/README.md",
+            "samples_1": "https://huggingface.co/datasets/google/boolq/blob/35b264d03638db9f4ce671b711558bf7ff0f80d5/README.md"
+          }
+        },
+        {
+          "id": "zenodo:7410070",
+          "url": "https://zenodo.org/records/7410070",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/7410070",
+              "id": "zenodo:7410070"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/7410070",
+            "access_1": "https://zenodo.org/records/7410070"
+          }
+        },
+        {
+          "id": "zenodo:14020796",
+          "url": "https://zenodo.org/records/14020796",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/14020796",
+              "id": "zenodo:14020796"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/14020796",
+            "access_1": "https://zenodo.org/records/14020796"
+          }
+        },
+        {
+          "id": "zenodo:11663206",
+          "url": "https://zenodo.org/records/11663206",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Zenodo",
+              "url": "https://zenodo.org/records/11663206",
+              "id": "zenodo:11663206"
+            }
+          ],
+          "evidence_urls": {
+            "license_1": "https://zenodo.org/records/11663206",
+            "access_1": "https://zenodo.org/records/11663206"
+          }
+        }
+      ]
+    },
+    "openbookqa": {
+      "elapsed_ms": 4485,
+      "fetch_calls": 4,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "ok",
+          "found": 2,
+          "cards_read": 1,
+          "elapsed_ms": 1153
+        },
+        {
+          "name": "Zenodo",
+          "status": "timeout",
+          "found": 0,
+          "elapsed_ms": 4484
+        }
+      ],
+      "candidates": [
+        {
+          "id": "huggingface:allenai/openbookqa",
+          "url": "https://huggingface.co/datasets/allenai/openbookqa",
+          "fit": "candidate",
+          "checks": [],
+          "repositories": [
+            {
+              "name": "Hugging Face",
+              "url": "https://huggingface.co/datasets/allenai/openbookqa",
+              "id": "huggingface:allenai/openbookqa"
+            }
+          ],
+          "evidence_urls": {
+            "access_1": "https://huggingface.co/datasets/allenai/openbookqa"
+          }
+        }
+      ]
+    },
+    "wikitext": {
+      "elapsed_ms": 4415,
+      "fetch_calls": 4,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "ok",
+          "found": 1,
+          "cards_read": 1,
+          "elapsed_ms": 911
+        },
+        {
+          "name": "Zenodo",
+          "status": "timeout",
+          "found": 0,
+          "elapsed_ms": 4413
+        }
+      ],
+      "candidates": [
+        {
+          "id": "huggingface:Salesforce/wikitext",
+          "url": "https://huggingface.co/datasets/Salesforce/wikitext",
+          "fit": "match",
+          "checks": [
+            {
+              "field": "access",
+              "label": "Public download",
+              "observed": "Public download",
+              "status": "pass",
+              "evidence": "access",
+              "evidence_ids": [
+                "access_1"
+              ]
+            }
+          ],
+          "repositories": [
+            {
+              "name": "Hugging Face",
+              "url": "https://huggingface.co/datasets/Salesforce/wikitext",
+              "id": "huggingface:Salesforce/wikitext"
+            }
+          ],
+          "evidence_urls": {
+            "access_1": "https://huggingface.co/datasets/Salesforce/wikitext"
+          }
+        }
+      ]
+    },
+    "bike": {
+      "elapsed_ms": 4508,
+      "fetch_calls": 2,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "empty",
+          "found": 0,
+          "cards_read": 0,
+          "elapsed_ms": 306
+        },
+        {
+          "name": "Zenodo",
+          "status": "timeout",
+          "found": 0,
+          "elapsed_ms": 4507
+        }
+      ],
+      "candidates": []
+    },
+    "adult": {
+      "elapsed_ms": 4520,
+      "fetch_calls": 2,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "empty",
+          "found": 0,
+          "cards_read": 0,
+          "elapsed_ms": 338
+        },
+        {
+          "name": "Zenodo",
+          "status": "timeout",
+          "found": 0,
+          "elapsed_ms": 4518
+        }
+      ],
+      "candidates": []
+    },
+    "no-candidate": {
+      "elapsed_ms": 4459,
+      "fetch_calls": 2,
+      "sources": [
+        {
+          "name": "Hugging Face",
+          "status": "empty",
+          "found": 0,
+          "cards_read": 0,
+          "elapsed_ms": 291
+        },
+        {
+          "name": "Zenodo",
+          "status": "timeout",
+          "found": 0,
+          "elapsed_ms": 4458
+        }
+      ],
+      "candidates": []
+    }
+  }
+}

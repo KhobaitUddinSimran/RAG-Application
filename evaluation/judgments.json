@@ -1,0 +1,7 @@
+{
+  "mnist-named": {"fashion-mnist": false, "cifar-10": false},
+  "fashion-named": {"cifar-10": false},
+  "cifar": {"adult": false, "bank-marketing": false, "bike-sharing": false},
+  "glue": {"cifar-10": false, "fashion-mnist": false, "kmnist": false},
+  "wikitext": {"adult": false, "bank-marketing": false, "bike-sharing": false, "cifar-10": false}
+}

@@ -353,3 +353,9 @@ def search_online(brief, filters):
     with ThreadPoolExecutor(max_workers=2) as pool:
         (hub_rows, hub), (zenodo_rows, zenodo) = pool.map(run, (discover, discover_zenodo))
     return merge_duplicates(hub_rows + zenodo_rows, filters), [hub, zenodo]
+
+
+def rank_shortlist(candidates):
+    """Prioritize verified filters, preserving source order within each tier."""
+    order = {"match": 0, "candidate": 1, "unknown": 2, "miss": 3}
+    return sorted(candidates, key=lambda item: order[item["fit"]])

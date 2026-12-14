@@ -1,0 +1,22 @@
+[
+  {"id":"mnist-named","brief":"ylecun/mnist","relevant":["huggingface:ylecun/mnist"],"filters":{"license":"MIT","minimum":50000}},
+  {"id":"mnist-topic","brief":"handwritten digits","relevant":["huggingface:ylecun/mnist"]},
+  {"id":"fashion-named","brief":"fashion_mnist","relevant":["fashion-mnist","huggingface:zalando-datasets/fashion_mnist"],"filters":{"modality":"Image","license":"MIT"}},
+  {"id":"fashion-topic","brief":"grayscale clothing footwear images","relevant":["fashion-mnist","huggingface:zalando-datasets/fashion_mnist"]},
+  {"id":"kmnist","brief":"Kuzushiji MNIST","relevant":["kmnist"],"filters":{"license":"CC BY-SA 4.0"}},
+  {"id":"cifar","brief":"CIFAR-10","relevant":["cifar-10"],"filters":{"license":"Documented","minimum":10000,"sample_scope":"test"}},
+  {"id":"sms","brief":"SMS spam","relevant":["sms-spam"],"filters":{"modality":"Text","minimum":5000}},
+  {"id":"reviews","brief":"positive and negative reviews from IMDb Amazon and Yelp","relevant":["sentiment-sentences"]},
+  {"id":"imdb","brief":"stanfordnlp/imdb","relevant":["huggingface:stanfordnlp/imdb"]},
+  {"id":"ag-news","brief":"fancyzhx/ag_news","relevant":["huggingface:fancyzhx/ag_news"]},
+  {"id":"go-emotions","brief":"google-research-datasets/go_emotions","relevant":["huggingface:google-research-datasets/go_emotions"]},
+  {"id":"squad","brief":"rajpurkar/squad","relevant":["huggingface:rajpurkar/squad"]},
+  {"id":"glue","brief":"nyu-mll/glue","relevant":["huggingface:nyu-mll/glue"],"filters":{"minimum":50000}},
+  {"id":"ai2-arc","brief":"allenai/ai2_arc","relevant":["huggingface:allenai/ai2_arc"]},
+  {"id":"boolq","brief":"google/boolq","relevant":["huggingface:google/boolq"]},
+  {"id":"openbookqa","brief":"allenai/openbookqa","relevant":["huggingface:allenai/openbookqa"]},
+  {"id":"wikitext","brief":"Salesforce/wikitext","relevant":["huggingface:Salesforce/wikitext"],"filters":{"access":"Public download"}},
+  {"id":"bike","brief":"hourly bicycle rental demand weather","relevant":["bike-sharing"]},
+  {"id":"adult","brief":"census income above 50000","relevant":["adult"]},
+  {"id":"no-candidate","brief":"xqv-nonexistent-dataset-control-42893","relevant":[],"filters":{"minimum":1000000000,"license":"MIT"}}
+]

@@ -93,10 +93,8 @@ class Handler(BaseHTTPRequestHandler):
         sources = [{"name": "Local catalog", "status": "ok", "found": len(results)}]
         if mode == "online":
             online, online_sources = discovery.search_online(brief, filters)
-            results = online + results
+            results = discovery.rank_shortlist(online + results)
             sources.extend(online_sources)
-            fit_order = {"match": 0, "candidate": 1, "unknown": 2, "miss": 3}
-            results.sort(key=lambda item: fit_order[item["fit"]])
         warning = None
         reviews = {}
         if use_ai and not llm.configured():

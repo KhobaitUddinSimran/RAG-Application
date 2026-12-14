@@ -100,6 +100,8 @@ In the first development session, implement the single Hugging Face vertical sli
 
 Optional AI review now uses Groq's `openai/gpt-oss-120b` model. Users can suggest and edit requirements, and the app selects evidence for each edited requirement before validating the model's citations. Automated tests cover the Groq request and response contract and provider failure. The live Groq smoke run remains pending until a `GROQ_API_KEY` is available.
 
+The [evaluation baseline](evaluation/README.md) is reproducible from two saved provider captures. It covers 20 queries, compares three rankings, and records 52 deterministic requirement judgments. The first run identifies weak topical placement on the GLUE query and intermittent Zenodo timeouts. Zenodo relevance labels and an independent citation audit remain open.
+
 ## 7. Evaluation and release gates
 
 Build on the roadmap's benchmark instead of maintaining two disconnected sets. Add **at least 20 online discovery cases**, with most targets absent from the nine-entry starter catalog. Include a subset of target datasets identified independently of the app. Keep held-out queries separate from ranker tuning. Cover direct queries, paraphrases, version ambiguity, duplicate mirrors, documented gating, ambiguous license, and no known match in the frozen pool.

@@ -2,11 +2,21 @@ import json
 from threading import Barrier
 import unittest
 from unittest.mock import Mock, patch
+from urllib.error import HTTPError
 
 from discovery import discover, discover_zenodo, merge_duplicates, search_online
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_rate_limit_and_malformed_responses_preserve_source_status(self):
+        rate_limit = HTTPError("https://zenodo.org/api/records", 429, "Too many requests", {}, None)
+        rows, source = discover_zenodo("example", {}, Mock(side_effect=rate_limit))
+        self.assertEqual(rows, [])
+        self.assertEqual(source["status"], "rate_limited")
+        for adapter in (discover, discover_zenodo):
+            rows, source = adapter("example", {}, Mock(return_value="not JSON"))
+            self.assertEqual(rows, [])
+            self.assertEqual(source["status"], "unavailable")
     def test_card_is_linked_to_listing_revision_and_filters_remain_unverified(self):
         sha = "a" * 40
         get = Mock(side_effect=[
