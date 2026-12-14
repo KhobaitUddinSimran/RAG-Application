@@ -1,8 +1,9 @@
 import json
+from threading import Barrier
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from discovery import discover
+from discovery import discover, discover_zenodo, merge_duplicates, search_online
 
 
 class DiscoveryTests(unittest.TestCase):
@@ -28,5 +29,53 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(results[0]["evidence"], {})
 
     def test_unavailable_search_is_distinct_from_empty_results(self):
-        self.assertEqual(discover("example", {}, Mock(side_effect=TimeoutError()))[1]["status"], "unavailable")
+        self.assertEqual(discover("example", {}, Mock(side_effect=TimeoutError()))[1]["status"], "timeout")
         self.assertEqual(discover("example", {}, Mock(return_value="[]"))[1]["status"], "empty")
+
+    def test_zenodo_listing_keeps_version_doi_and_plain_description(self):
+        data = {"hits": {"hits": [
+            {"id": 123, "doi": "10.5281/zenodo.123", "conceptdoi": "10.5281/zenodo.122",
+             "metadata": {"title": "Terrain", "description": "<p>Elevation &amp; slope</p>",
+                          "resource_type": {"type": "dataset"}}},
+            {"id": 122, "metadata": {"title": "Methods", "resource_type": {"type": "publication"}}},
+        ]}}
+        get = Mock(return_value=json.dumps(data))
+        results, source = discover_zenodo("terrain", {"license": "MIT"}, get)
+        self.assertIn("type=dataset", get.call_args.args[0])
+        self.assertEqual(source["found"], 1)
+        item = results[0]
+        self.assertEqual(item["doi"], "10.5281/zenodo.123")
+        self.assertEqual(item["evidence"]["overview"]["url"], "https://zenodo.org/records/123")
+        self.assertEqual(item["summary"], "Elevation & slope")
+        self.assertEqual(item["checks"][0]["status"], "unknown")
+
+    def test_same_version_doi_merges_and_preserves_both_evidence_links(self):
+        hub, _ = discover("example", {}, Mock(side_effect=[
+            '[{"id":"publisher/example","tags":["doi:10.5281/ZENODO.123"]}]', "Hub evidence.",
+        ]))
+        zenodo, _ = discover_zenodo("example", {}, Mock(return_value=json.dumps({"hits": {"hits": [
+            {"id": record, "doi": f"10.5281/zenodo.{record}", "conceptdoi": "10.5281/zenodo.120",
+             "metadata": {"title": "Example", "description": "Zenodo evidence.",
+                          "resource_type": {"type": "dataset"}}}
+            for record in (123, 124)
+        ]}})))
+        first, second = merge_duplicates(hub + zenodo)
+        self.assertEqual(len(first["repositories"]), 2)
+        self.assertEqual(first["evidence"]["alternate"]["url"], "https://zenodo.org/records/123")
+        self.assertEqual(second["doi"], "10.5281/zenodo.124")
+
+    def test_sources_run_in_parallel_and_a_timeout_preserves_other_results(self):
+        both_started = Barrier(2, timeout=2)
+
+        def hub(brief, filters):
+            both_started.wait()
+            return discover(brief, filters, Mock(side_effect=['[{"id":"publisher/example"}]', "Card."]))
+
+        def zenodo(brief, filters):
+            both_started.wait()
+            return discover_zenodo(brief, filters, Mock(side_effect=TimeoutError()))
+
+        with patch("discovery.discover", hub), patch("discovery.discover_zenodo", zenodo):
+            results, sources = search_online("example", {})
+        self.assertEqual([item["id"] for item in results], ["huggingface:publisher/example"])
+        self.assertEqual([source["status"] for source in sources], ["ok", "timeout"])

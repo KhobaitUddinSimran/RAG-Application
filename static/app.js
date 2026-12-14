@@ -81,6 +81,14 @@ function datasetCard(item, hasBrief) {
   const fitLabels = { match: "Meets filters", miss: "Filter conflict", unknown: "Filter unverified", candidate: "Candidate" };
   head.append(titleGroup, element("span", fitLabels[item.fit], "badge " + item.fit));
   card.append(head, element("p", item.summary || item.evidence.overview.text, "overview"));
+  if (item.repositories?.length > 1) {
+    const mirrors = element("p", "Also indexed on ", "metadata");
+    item.repositories.slice(1).forEach(({ name, url }, index) => {
+      if (index) mirrors.append(" · ");
+      mirrors.append(sourceLink(name, url));
+    });
+    card.append(mirrors);
+  }
   const size = item.samples === null ? "Size unverified" : item.samples.toLocaleString("en-US") + " examples";
   card.append(element("p", [item.modality || "Modality unverified", size, item.license || "License unverified"].join(" · "), "metadata"));
   if (item.keyword_hits.length) {
@@ -123,6 +131,7 @@ function showCoverage(sources = []) {
   const labels = {
     ok: "searched", empty: "no results", unavailable: "unavailable",
     rate_limited: "rate limited", skipped: "add a brief to search", partial: "dataset card unavailable",
+    timeout: "timed out",
   };
   coverage.textContent = sources.map(source => source.name + " · " + labels[source.status]).join(" / ");
   coverage.hidden = !sources.length;
@@ -153,7 +162,7 @@ form.addEventListener("submit", async event => {
   showCoverage();
   const online = values.has("search_online");
   const loading = values.has("use_ai") ? "Retrieving sources and reviewing your brief…"
-    : online ? "Searching Hugging Face and the local catalog…" : "Searching the catalog…";
+    : online ? "Searching Hugging Face, Zenodo, and the local catalog…" : "Searching the catalog…";
   announcement.textContent = loading;
   emptyState("Finding datasets", loading);
 

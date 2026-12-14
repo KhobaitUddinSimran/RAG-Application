@@ -4,7 +4,7 @@ import os
 from urllib.request import Request, urlopen
 
 
-EVIDENCE_IDS = ("overview", "access", "license")
+EVIDENCE_IDS = ("overview", "access", "license", "alternate")
 STATUSES = ("supported", "conflict", "unknown")
 
 

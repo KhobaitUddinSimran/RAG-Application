@@ -81,9 +81,9 @@ class Handler(BaseHTTPRequestHandler):
         results = search(brief, filters)
         sources = [{"name": "Local catalog", "status": "ok", "found": len(results)}]
         if mode == "online":
-            online, source = discovery.discover(brief, filters)
+            online, online_sources = discovery.search_online(brief, filters)
             results = online + results
-            sources.append(source)
+            sources.extend(online_sources)
         warning = None
         reviews = {}
         if use_ai and not llm.configured():

@@ -12,9 +12,9 @@ python3 app.py
 
 Open [Dataset Scout](http://127.0.0.1:8000). Try **Clothing images**, **SMS spam**, or **Bike demand** for a complete search. Use **Browse catalog** for the full list and source links. Use `python3 app.py --port 8001` when the default port is busy.
 
-### Search Hugging Face
+### Search online
 
-Enter a short dataset topic such as `mnist`, enable **Search Hugging Face**, and select **Find datasets**. This sends the brief to the [Hugging Face Hub API](https://huggingface.co/docs/hub/api) and shows the first eligible result alongside local matches. Open **Source evidence** to inspect the dataset card with a link to its revision when available. Online discovery works without an API key. Structured properties for live results remain unverified in this first release.
+Enter a short dataset topic such as `mnist`, enable **Search online**, and select **Find datasets**. Dataset Scout searches [Hugging Face](https://huggingface.co/docs/hub/api) and [Zenodo](https://developers.zenodo.org/#records) concurrently and shows each source's status. It returns up to one Hugging Face candidate and three Zenodo candidates alongside local matches. Results with the same explicit version DOI share one card. Open **Source evidence** for the Hugging Face dataset card or the Zenodo record description. Online discovery works without an API key. Structured properties for live results remain unverified.
 
 ### Enable the LLM
 

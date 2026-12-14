@@ -96,7 +96,7 @@ The estimates assume one developer working part-time. Expect roughly **six weeks
 
 In the first development session, implement the single Hugging Face vertical slice for **one free-text query, one fetched dataset card, and one displayed source link**. That verifies the full provider-to-UI path before implementing additional providers or replacing the ranking logic.
 
-The initial slice is implemented. **Search Hugging Face** sends the brief as a Hub search term, fetches the first eligible result's dataset card, and displays its source alongside local results. Live metadata normalization and additional repositories remain planned.
+The two-source discovery slice is implemented. **Search online** queries Hugging Face and Zenodo concurrently, shows independent outcomes, and merges candidates with matching version DOIs. A bounded in-memory cache reuses successful responses within each 60-second cache window. Live metadata normalization and requirement-level evidence checks remain planned.
 
 ## 7. Evaluation and release gates
 
