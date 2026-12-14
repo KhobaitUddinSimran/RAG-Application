@@ -61,6 +61,13 @@
             <label><input name="use_ai" type="checkbox" disabled> AI review of brief</label>
             <span id="ai-status">Checking availability…</span>
           </div>
+          <div id="ai-requirements" hidden>
+            <label for="requirements">Requirements for AI review</label>
+            <textarea id="requirements" name="requirements" rows="3" maxlength="804"
+              placeholder="Up to five requirements, one per line. Leave empty to review the brief."></textarea>
+            <button id="suggest-requirements" class="text-button" type="button">Suggest from brief</button>
+            <p id="suggestion-status" class="metadata" role="status"></p>
+          </div>
           <button class="primary" id="submit" type="submit">Find datasets <span aria-hidden="true">→</span></button>
         </form>
       </section>

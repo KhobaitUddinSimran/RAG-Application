@@ -54,7 +54,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.trusted_host():
             return self.send_json(403, {"error": "Open the app using its local URL."})
-        if urlsplit(self.path).path != "/api/search":
+        path = urlsplit(self.path).path
+        if path not in ("/api/search", "/api/requirements"):
             return self.send_json(404, {"error": "Page not found."})
         origin = self.headers.get("Origin")
         if origin is not None and origin != f'http://{self.headers["Host"]}':
@@ -70,6 +71,16 @@ class Handler(BaseHTTPRequestHandler):
         try:
             payload = json.loads(self.rfile.read(length))
             brief, filters, use_ai = validate_request(payload)
+            if path == "/api/requirements":
+                if not brief:
+                    return self.send_json(400, {"error": "Add a project brief first."})
+                if not llm.configured():
+                    return self.send_json(503, {"error": "Requirement suggestions need a Groq API key."})
+                suggestions = llm.suggest_requirements(brief)
+                if suggestions is None:
+                    return self.send_json(503, {"error": "Suggestions are unavailable. You can enter requirements manually."})
+                return self.send_json(200, {"requirements": suggestions})
+            requirements = llm.clean_requirements(payload.get("requirements", []))
             mode = payload.get("mode", "catalog")
             if mode not in ("catalog", "online"):
                 raise ValueError("Choose catalog or online search.")
@@ -89,12 +100,12 @@ class Handler(BaseHTTPRequestHandler):
         warning = None
         reviews = {}
         if use_ai and not llm.configured():
-            warning = "AI review needs an OpenAI API key. Showing search results."
+            warning = "AI review needs a Groq API key. Showing search results."
         elif use_ai and not brief:
             warning = "Add a project brief to use AI review."
         elif use_ai and results:
             reviewable = [item for item in results if item["evidence"]][:6]
-            reviews = llm.review(brief, reviewable) if reviewable else {}
+            reviews = llm.review(brief, reviewable, requirements) if reviewable else {}
             if not reviews:
                 warning = "AI review was unavailable. Showing search results."
             elif len(reviews) < len(results):

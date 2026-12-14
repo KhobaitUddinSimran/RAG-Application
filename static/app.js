@@ -151,10 +151,59 @@ function resetResults() {
 }
 
 let activeRequest;
+let suggestionRequest;
+const requirementEditor = document.querySelector("#ai-requirements");
+const suggestButton = document.querySelector("#suggest-requirements");
+const suggestionStatus = document.querySelector("#suggestion-status");
+
+form.elements.use_ai.addEventListener("change", () => {
+  requirementEditor.hidden = !form.elements.use_ai.checked;
+});
+
+suggestButton.addEventListener("click", async () => {
+  const brief = form.elements.brief.value.trim();
+  if (!brief) {
+    suggestionStatus.textContent = "Add a project brief first.";
+    return;
+  }
+  const controller = new AbortController();
+  suggestionRequest = controller;
+  suggestButton.disabled = true;
+  suggestionStatus.textContent = "Reading your brief…";
+  const original = form.elements.requirements.value;
+  try {
+    const response = await fetch("/api/requirements", {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
+      body: JSON.stringify({ brief }),
+    });
+    const data = await response.json();
+    if (controller.signal.aborted) return;
+    if (!response.ok) {
+      suggestionStatus.textContent = data.error || "Suggestions are unavailable.";
+      return;
+    }
+    if (form.elements.brief.value.trim() !== brief || form.elements.requirements.value !== original) {
+      suggestionStatus.textContent = "The brief or requirements changed. Try again to refresh suggestions.";
+      return;
+    }
+    form.elements.requirements.value = data.requirements.join("\n");
+    suggestionStatus.textContent = data.requirements.length
+      ? "Edit these requirements before searching." : "No explicit requirements found.";
+  } catch {
+    if (!controller.signal.aborted) suggestionStatus.textContent = "Suggestions are unavailable. You can type requirements.";
+  } finally {
+    if (suggestionRequest === controller) {
+      suggestionRequest = null;
+      suggestButton.disabled = false;
+    }
+  }
+});
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
   const values = new FormData(form);
+  const useAI = values.has("use_ai");
+  const requirements = useAI ? values.get("requirements").split(/\r?\n/).map(line => line.trim()).filter(Boolean) : [];
   const filters = Object.fromEntries(fields.map(name => [name, values.get(name)]));
   const minimum = values.get("minimum");
   if (minimum) {
@@ -177,7 +226,7 @@ form.addEventListener("submit", async event => {
   try {
     const response = await fetch("/api/search", {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
-      body: JSON.stringify({ brief: values.get("brief"), filters, use_ai: values.has("use_ai"), mode: online ? "online" : "catalog" }),
+      body: JSON.stringify({ brief: values.get("brief"), filters, use_ai: useAI, requirements, mode: online ? "online" : "catalog" }),
     });
     const data = await response.json();
     if (activeRequest !== controller) return;
@@ -215,9 +264,12 @@ form.addEventListener("submit", async event => {
 
 document.querySelector("#clear").addEventListener("click", () => {
   activeRequest?.abort();
+  suggestionRequest?.abort();
+  suggestionStatus.textContent = "";
   activeRequest = null;
   submit.disabled = false;
   form.reset();
+  requirementEditor.hidden = true;
   resetResults();
   form.elements.brief.focus();
 });
@@ -244,7 +296,7 @@ async function loadCatalog() {
       for (const value of data.options[name]) form.elements[name].append(new Option(value, value));
     }
     form.elements.use_ai.disabled = !data.ai_available;
-    aiStatus.textContent = data.ai_available ? "Sends your brief to OpenAI when enabled" : "Available with an OpenAI API key";
+    aiStatus.textContent = data.ai_available ? "Sends your brief to Groq when enabled" : "Available with a Groq API key";
     document.querySelector("#catalog-count").textContent = data.count + " cataloged datasets";
     const items = data.datasets.map(item => {
       const row = element("div", "", "catalog-item");

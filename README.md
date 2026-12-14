@@ -20,15 +20,15 @@ Filter checks link to available publisher declarations. Hugging Face count check
 
 ### Enable the LLM
 
-In zsh, enter your OpenAI API key at the hidden prompt, then start the app:
+Create a key in [Groq Console](https://console.groq.com/keys). In zsh, enter it at the hidden prompt, then start the app.
 
 ```zsh
-read -rs 'OPENAI_API_KEY?OpenAI API key: '
-export OPENAI_API_KEY
+read -rs 'GROQ_API_KEY?Groq API key: '
+export GROQ_API_KEY
 python3 app.py
 ```
 
-Enable **AI review of brief** before submitting a search. It sends your brief and the retrieved catalog passages to the [OpenAI Responses API](https://developers.openai.com/api/docs/guides/structured-outputs). The key stays on the server. Set `OPENAI_MODEL` to override the default `gpt-5.4-mini`. The API request uses `store: false`. Provider charges may apply.
+Enable **AI review of brief** before submitting a search. You can type up to five requirements or choose **Suggest from brief** and edit the suggestions. Groq receives the brief for suggestions and receives the brief, edited requirements, and retrieved evidence for review. The key stays on the server. The default is `openai/gpt-oss-120b` hosted by Groq. To change models, set `GROQ_MODEL` to `openai/gpt-oss-20b`. Both models support [strict structured outputs](https://console.groq.com/docs/structured-outputs) and have [free-tier limits](https://console.groq.com/docs/rate-limits). Search and explicit filters work without a key.
 
 ## How matching works
 

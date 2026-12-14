@@ -53,21 +53,37 @@ class ReviewTests(unittest.TestCase):
         self.criterion = {"requirement": "Spam labels", "reason": "The corpus labels spam and ham.",
                           "status": "supported", "evidence_ids": ["overview"]}
 
-    @patch.dict(os.environ, {"OPENAI_API_KEY": "local-mock-key"})
+    @patch.dict(os.environ, {"GROQ_API_KEY": "local-mock-key", "GROQ_MODEL": ""})
     @patch("llm.urlopen")
     def test_response_contract(self, open_url):
         model_review = {"reviews": [{"dataset_id": "sms-spam", "criteria": [self.criterion]}]}
-        response = {"status": "completed", "output": [
-            {"type": "reasoning"},
-            {"type": "message", "content": [{"type": "output_text", "text": json.dumps(model_review)}]},
-        ]}
+        response = {"choices": [{"finish_reason": "stop",
+                                 "message": {"content": json.dumps(model_review)}}]}
         open_url.return_value = io.BytesIO(json.dumps(response).encode())
         self.assertEqual(llm.review("sms spam", self.results), {"sms-spam": [self.criterion]})
         request = open_url.call_args.args[0]
         payload = json.loads(request.data)
-        self.assertTrue(payload["text"]["format"]["strict"])
-        self.assertFalse(payload["store"])
-        self.assertIn("spam or ham", payload["input"])
+        self.assertEqual(request.full_url, "https://api.groq.com/openai/v1/chat/completions")
+        self.assertEqual(payload["model"], "openai/gpt-oss-120b")
+        self.assertTrue(payload["response_format"]["json_schema"]["strict"])
+        self.assertIn("spam or ham", payload["messages"][1]["content"])
+
+    @patch.dict(os.environ, {"GROQ_API_KEY": "local-mock-key"})
+    @patch("llm.urlopen", side_effect=TimeoutError)
+    def test_provider_failure_keeps_review_optional(self, _):
+        self.assertEqual(llm.review("sms spam", self.results, ["Spam labels"]), {})
+        self.assertIsNone(llm.suggest_requirements("sms spam"))
+
+    @patch("llm.structured_completion", return_value={"requirements": ["Spam labels"]})
+    def test_requirement_suggestions_are_editable(self, _):
+        self.assertEqual(llm.suggest_requirements("SMS data with spam labels"), ["Spam labels"])
+        edited = "Spanish SMS messages"
+        reply = {"reviews": [{"dataset_id": "sms-spam", "criteria": [self.criterion]}]}
+        with patch("llm.structured_completion", return_value=reply) as completion:
+            review = llm.review("SMS data with spam labels", self.results, [edited])
+        self.assertEqual(completion.call_args.args[3]["requirements"], [edited])
+        self.assertEqual(review["sms-spam"][0]["requirement"], edited)
+        self.assertEqual(review["sms-spam"][0]["status"], "unknown")
 
     def test_supported_claim_requires_known_evidence(self):
         invalid = {**self.criterion, "evidence_ids": ["invented"]}

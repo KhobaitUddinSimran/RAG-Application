@@ -96,7 +96,9 @@ The estimates assume one developer working part-time. Expect roughly **six weeks
 
 In the first development session, implement the single Hugging Face vertical slice for **one free-text query, one fetched dataset card, and one displayed source link**. That verifies the full provider-to-UI path before implementing additional providers or replacing the ranking logic.
 
-**Search online** queries Hugging Face and Zenodo concurrently, shows independent outcomes, and merges candidates with matching version DOIs. A bounded in-memory cache reuses successful responses within each 60-second cache window. Results now check supported publisher declarations for license, access, and Hugging Face split counts and supported tasks. The interface links evidence per requirement and flags missing or conflicting facts. The next milestone is optional AI review with editable requirements and a live provider smoke run.
+**Search online** queries Hugging Face and Zenodo concurrently, shows independent outcomes, and merges candidates with matching version DOIs. A bounded in-memory cache reuses successful responses within each 60-second cache window. Results check supported publisher declarations for license, access, and Hugging Face split counts and supported tasks. The interface links evidence per requirement and flags missing or conflicting facts.
+
+Optional AI review now uses Groq's `openai/gpt-oss-120b` model. Users can suggest and edit requirements, and the app selects evidence for each edited requirement before validating the model's citations. Automated tests cover the Groq request and response contract and provider failure. The live Groq smoke run remains pending until a `GROQ_API_KEY` is available.
 
 ## 7. Evaluation and release gates
 
