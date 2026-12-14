@@ -6,7 +6,7 @@ Run from the repository root to reproduce the report without a network connectio
 python3 -m evaluation.benchmark
 ```
 
-The runner reads the frozen provider snapshot, reruns local search, and evaluates the same candidate pool in provider order and with the app's required-filter reranker. It checks the catalog and query-label digests before replay. The report includes rankings, raw metric counts, requirement outcomes, source availability, and per-query drift when a comparison is requested.
+The runner reads the frozen provider snapshot, reruns local search, and compares provider order, the original filter-only ranker, and the current topic-aware ranker on the same candidate pool. It checks the catalog and query-label digests before replay. The report includes rankings, raw metric counts, requirement outcomes, source availability, and per-query drift when a comparison is requested.
 
 To measure current repository behavior and compare it with the frozen capture, write to a separate path.
 
@@ -34,11 +34,13 @@ Captured December 15, 2026, Malaysia time, on Python 3.13.3 and macOS arm64. Thi
 
 ## Failure cases
 
-- **GLUE** appears first in provider order and fourth after filter reranking. Three unrelated image datasets pass the 50,000-example filter while GLUE has no supported single-configuration total. Add a topical relevance signal before giving filter fit precedence.
-- **SQuAD** returns SQuAD v2 in the Hugging Face slot, missing the specified SQuAD v1 record. Evaluate exact ID matching before increasing provider depth.
+- **GLUE** appears first in provider order and fourth with the original filter-only ranker. Three unrelated image datasets pass the 50,000-example filter while GLUE has no supported single-configuration total. The current ranker returns GLUE first on the same candidates and leaves the count unverified.
+- The frozen **SQuAD** pool contains SQuAD v2 and misses the specified SQuAD v1 record. A separate live check confirmed direct lookup of `rajpurkar/squad` now returns that repository first. The frozen pool still measures ranking on the original retrieval results.
 - The **handwritten digits** paraphrase misses the specified MNIST ID. Other returned datasets may fit. Annotate topical relevance across alternatives before drawing conclusions from exact-target recall.
 
 The next evaluation pass needs more Zenodo targets and independently audited citation support. Groq performance and model usage remain unmeasured because this benchmark ran without a Groq key.
+
+On the first frozen pool, the current ranker retains **18/21 known targets** in the top 10. Judged precision@5 is **6/15** across the five selected queries, with **15/25** returned positions judged. This matches provider order on this subset. The GLUE case was a known regression used in development, so the replay is not an independent post-tuning test.
 
 ## Repeat capture
 

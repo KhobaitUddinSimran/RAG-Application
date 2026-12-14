@@ -9,7 +9,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from selector import requirement_checks
+from selector import requirement_checks, tokens
 
 
 HOST = "huggingface.co"
@@ -201,11 +201,23 @@ def discover(brief, filters, get=fetch):
     source = {"name": "Hugging Face", "status": "unavailable", "found": 0, "cards_read": 0}
     if not brief:
         return [], {**source, "status": "skipped"}
+    exact = brief.strip()
+    exact_lookup = "/" in exact and REPO_ID.fullmatch(exact) is not None
     query = urlencode({"search": brief, "limit": 5})
+    details = None
     try:
-        rows = json.loads(get(f"{BASE}/api/datasets?{query}"))
-        if not isinstance(rows, list):
-            return [], source
+        if exact_lookup:
+            details = json.loads(get(f"{BASE}/api/datasets/{exact}/revision/main"))
+            if not isinstance(details, dict) or not isinstance(details.get("id"), str):
+                return [], source
+            rows = [details] if details["id"].casefold() == exact.casefold() else []
+        else:
+            rows = json.loads(get(f"{BASE}/api/datasets?{query}"))
+            if not isinstance(rows, list):
+                return [], source
+    except HTTPError as error:
+        status = "empty" if exact_lookup and error.code == 404 else failure_status(error)
+        return [], {**source, "status": status}
     except (OSError, ValueError, RecursionError) as error:
         return [], {**source, "status": failure_status(error)}
 
@@ -238,7 +250,8 @@ def discover(brief, filters, get=fetch):
     entry = make_candidate(f"huggingface:{repo}", repo, "Hugging Face", page, doi, excerpt,
                            "Dataset card", card_url, filters, "A dataset card excerpt was unavailable.")
     try:
-        details = json.loads(get(f"{BASE}/api/datasets/{repo}/revision/{revision}"))
+        if details is None:
+            details = json.loads(get(f"{BASE}/api/datasets/{repo}/revision/{revision}"))
         if isinstance(details, dict):
             hub_observations(entry, details, card_url)
     except (OSError, ValueError, RecursionError):
@@ -355,7 +368,26 @@ def search_online(brief, filters):
     return merge_duplicates(hub_rows + zenodo_rows, filters), [hub, zenodo]
 
 
-def rank_shortlist(candidates):
-    """Prioritize verified filters, preserving source order within each tier."""
+def rank_shortlist(candidates, brief=""):
+    """Apply filter fit within exact, topical, provider, and filter-only tiers."""
     order = {"match": 0, "candidate": 1, "unknown": 2, "miss": 3}
-    return sorted(candidates, key=lambda item: order[item["fit"]])
+    query = set(tokens(brief))
+    exact = f"huggingface:{brief.strip().casefold()}"
+
+    def key(item):
+        repo_ids = [repo["id"] for repo in item.get("repositories", [])]
+        identifiers = [item["id"], *repo_ids]
+        if any(identifier.casefold() == exact for identifier in identifiers):
+            tier = 0
+        elif not query:
+            tier = 1
+        elif item.get("keyword_hits") or any(
+            query.intersection(tokens(identifier.removeprefix("huggingface:").rsplit("/", 1)[-1]))
+            for identifier in identifiers
+        ):
+            tier = 1
+        else:
+            tier = 2 if repo_ids else 3
+        return tier, order[item["fit"]]
+
+    return sorted(candidates, key=key)

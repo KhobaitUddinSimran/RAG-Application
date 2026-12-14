@@ -93,7 +93,7 @@ class Handler(BaseHTTPRequestHandler):
         sources = [{"name": "Local catalog", "status": "ok", "found": len(results)}]
         if mode == "online":
             online, online_sources = discovery.search_online(brief, filters)
-            results = discovery.rank_shortlist(online + results)
+            results = discovery.rank_shortlist(online + results, brief)
             sources.extend(online_sources)
         warning = None
         reviews = {}

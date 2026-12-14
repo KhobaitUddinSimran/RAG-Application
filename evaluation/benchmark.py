@@ -76,7 +76,7 @@ def ratio(numerator, denominator):
 
 
 def retrieval_report(cases, runs):
-    totals = {name: Counter() for name in ("local_only", "provider_order", "filter_rerank")}
+    totals = {name: Counter() for name in ("local_only", "provider_order", "filter_rerank", "topic_rerank")}
     pool = load("judgments.json")
     details = []
     added = set()
@@ -86,12 +86,13 @@ def retrieval_report(cases, runs):
         local = search(case["brief"], case.get("filters", {}))
         online = runs[case["id"]]["candidates"]
         rankings = {"local_only": local, "provider_order": online + local,
-                    "filter_rerank": rank_shortlist(online + local)}
+                    "filter_rerank": rank_shortlist(online + local),
+                    "topic_rerank": rank_shortlist(online + local, case["brief"])}
         details.append({
             "id": case["id"],
             "known_targets": sorted(targets),
             "rankings": {key: [item["id"] for item in ranking] for key, ranking in rankings.items()},
-            "verified_filter_matches": [item["id"] for item in rankings["filter_rerank"]
+            "verified_filter_matches": [item["id"] for item in rankings["topic_rerank"]
                                         if item["fit"] == "match"],
         })
         # Empty controls have no known relevance denominator.

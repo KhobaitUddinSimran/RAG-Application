@@ -18,6 +18,10 @@ Enter a short dataset topic such as `mnist`, enable **Search online**, and selec
 
 Filter checks link to available publisher declarations. Hugging Face count checks use documented splits for a single configuration. Use **Example count scope** to choose total, training, validation, or test examples. Zenodo checks supported record licenses and explicit access metadata. Missing facts, ambiguous counts, and disagreements between merged records stay unverified. The checks assess the cited metadata and do not download dataset files.
 
+Enter an exact Hugging Face identifier such as `rajpurkar/squad` to look up that repository directly. For online searches, exact and topic matches rank ahead of results found by filter compatibility alone.
+
+Select **Compare** on up to three results to see their metadata and filter evidence side by side. The JSON export includes the submitted query, source status, and evidence for your selected results. With no selection, it exports all displayed results.
+
 ### Enable the LLM
 
 Create a key in [Groq Console](https://console.groq.com/keys). In zsh, enter it at the hidden prompt, then start the app.

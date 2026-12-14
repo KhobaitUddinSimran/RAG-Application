@@ -10,6 +10,12 @@ const submit = document.querySelector("#submit");
 const catalog = document.querySelector("#catalog");
 const aiStatus = document.querySelector("#ai-status");
 const fields = ["modality", "task", "license", "access"];
+const resultActions = document.querySelector("#result-actions");
+const comparison = document.querySelector("#comparison");
+const comparisonStatus = document.querySelector("#comparison-status");
+const exportButton = document.querySelector("#export-results");
+const selected = new Map();
+let completedSearch;
 
 const examples = {
   vision: {
@@ -71,6 +77,10 @@ function addEvidence(list, status, title, detail, sources) {
   list.append(line);
 }
 
+function filterOnly(item, hasBrief) {
+  return hasBrief && !item.repositories && item.keyword_hits.length === 0;
+}
+
 function datasetCard(item, hasBrief) {
   const card = element("article", "", "card");
   const head = element("div", "", "card-head");
@@ -79,7 +89,8 @@ function datasetCard(item, hasBrief) {
   title.append(sourceLink(item.name, item.url));
   titleGroup.append(title, element("p", item.publisher, "publisher"));
   const fitLabels = { match: "Meets filters", miss: "Filter conflict", unknown: "Filter unverified", candidate: "Candidate" };
-  head.append(titleGroup, element("span", fitLabels[item.fit], "badge " + item.fit));
+  const fitLabel = item.fit === "match" && filterOnly(item, hasBrief) ? "Filter-only match" : fitLabels[item.fit];
+  head.append(titleGroup, element("span", fitLabel, "badge " + item.fit));
   card.append(head, element("p", item.summary || item.evidence.overview.text, "overview"));
   if (item.repositories?.length > 1) {
     const mirrors = element("p", "Also indexed on ", "metadata");
@@ -121,8 +132,108 @@ function datasetCard(item, hasBrief) {
     addEvidence(sources.list, null, evidence.title, evidence.text, [evidence]);
   }
   if (sources.list.childElementCount) card.append(sources.section);
+  const label = element("label", "", "compare-choice");
+  const checkbox = element("input");
+  checkbox.type = "checkbox";
+  checkbox.dataset.candidateId = item.id;
+  checkbox.setAttribute("aria-label", "Compare " + item.name);
+  checkbox.addEventListener("change", () => {
+    if (checkbox.checked) selected.set(item.id, item);
+    else selected.delete(item.id);
+    renderComparison();
+  });
+  label.append(checkbox, "Compare");
+  card.append(label);
   return card;
 }
+
+function renderComparison() {
+  const items = [...selected.values()];
+  comparisonStatus.textContent = items.length + " of 3 datasets selected for comparison";
+  exportButton.textContent = items.length ? "Export selected as JSON" : "Export results as JSON";
+  results.querySelectorAll("[data-candidate-id]").forEach(checkbox => {
+    checkbox.disabled = items.length >= 3 && !checkbox.checked;
+  });
+  comparison.hidden = items.length < 2;
+  comparison.replaceChildren();
+  if (comparison.hidden) return;
+
+  const table = element("table");
+  table.append(element("caption", "Dataset comparison"));
+  const columns = table.createTHead().insertRow();
+  const field = element("th", "Field");
+  field.scope = "col";
+  columns.append(field);
+  for (const item of items) {
+    const cell = element("th");
+    cell.scope = "col";
+    cell.append(sourceLink(item.name, item.url));
+    columns.append(cell);
+  }
+  const body = table.createTBody();
+  const rows = [
+    ["Modality", item => item.modality],
+    ["Examples", item => item.samples?.toLocaleString("en-US")],
+    ["License", item => item.license],
+    ["Access", item => item.access],
+  ];
+  for (const check of items[0].checks) {
+    rows.push([check.label, item => {
+      const value = item.checks.find(other => other.field === check.field);
+      if (!value) return null;
+      const cell = element("div");
+      const labels = { pass: "Met", fail: "Unmet", unknown: "Unverified" };
+      cell.append(element("span", labels[value.status], "badge " + value.status));
+      if (value.observed) cell.append(element("p", value.observed));
+      const ids = value.evidence_ids || (value.status === "unknown" ? [] : [value.evidence]);
+      for (const id of ids) {
+        const evidence = item.evidence[id];
+        if (evidence) {
+          const paragraph = element("p");
+          paragraph.append(sourceLink(evidence.title, evidence.url));
+          cell.append(paragraph);
+        }
+      }
+      return cell;
+    }]);
+  }
+  for (const [name, valueFor] of rows) {
+    const row = body.insertRow();
+    const label = element("th", name);
+    label.scope = "row";
+    row.append(label);
+    for (const item of items) {
+      row.insertCell().append(valueFor(item) ?? "Unverified");
+    }
+  }
+  comparison.append(table);
+}
+
+function clearComparison() {
+  selected.clear();
+  completedSearch = null;
+  resultActions.hidden = true;
+  comparison.hidden = true;
+  comparison.replaceChildren();
+}
+
+exportButton.addEventListener("click", () => {
+  if (!completedSearch) return;
+  const candidates = selected.size ? [...selected.values()] : completedSearch.results;
+  const { query, sources, warning } = completedSearch;
+  const data = {
+    query, sources, warning,
+    datasets: candidates.map(({ observations, ...dataset }) => dataset),
+  };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], {
+    type: "application/json",
+  }));
+  const link = element("a");
+  link.href = url;
+  link.download = "dataset-scout-shortlist.json";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
 
 function showNotice(message) {
   notice.textContent = message || "";
@@ -143,6 +254,7 @@ function showCoverage(sources = []) {
 }
 
 function resetResults() {
+  clearComparison();
   showCoverage();
   count.textContent = "";
   announcement.textContent = "";
@@ -214,6 +326,7 @@ form.addEventListener("submit", async event => {
   activeRequest?.abort();
   activeRequest = controller;
   submit.disabled = true;
+  clearComparison();
   showNotice(null);
   count.textContent = "";
   showCoverage();
@@ -224,9 +337,10 @@ form.addEventListener("submit", async event => {
   emptyState("Finding datasets", loading);
 
   try {
+    const query = { brief: values.get("brief"), filters, use_ai: useAI, requirements, mode: online ? "online" : "catalog" };
     const response = await fetch("/api/search", {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
-      body: JSON.stringify({ brief: values.get("brief"), filters, use_ai: useAI, requirements, mode: online ? "online" : "catalog" }),
+      body: JSON.stringify(query),
     });
     const data = await response.json();
     if (activeRequest !== controller) return;
@@ -237,7 +351,8 @@ form.addEventListener("submit", async event => {
       return;
     }
     const hasFilters = Object.values(filters).some(Boolean);
-    const noMatch = online && hasFilters && !data.results.some(item => item.fit === "match");
+    const hasBrief = Boolean(query.brief.trim());
+    const noMatch = online && hasFilters && !data.results.some(item => item.fit === "match" && !filterOnly(item, hasBrief));
     const messages = [noMatch ? "No verified filter match among the results checked." : "", data.warning]
       .filter(Boolean).join(" ");
     showNotice(messages);
@@ -246,8 +361,10 @@ form.addEventListener("submit", async event => {
     count.textContent = total + (total === 1 ? " candidate" : " candidates");
     announcement.textContent = count.textContent + " shown." + (messages ? " " + messages : "");
     if (total) {
-      const hasBrief = Boolean(values.get("brief").trim());
       results.replaceChildren(...data.results.map(item => datasetCard(item, hasBrief)));
+      completedSearch = { ...data, query };
+      resultActions.hidden = false;
+      renderComparison();
     }
     else emptyState("No candidates found", "Try a shorter topic or loosen a filter.");
   } catch (error) {

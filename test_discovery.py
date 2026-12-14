@@ -4,10 +4,39 @@ import unittest
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from discovery import discover, discover_zenodo, merge_duplicates, search_online
+from discovery import discover, discover_zenodo, merge_duplicates, rank_shortlist, search_online
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_exact_repository_lookup_reuses_metadata_and_pins_card(self):
+        sha = "b" * 40
+        get = Mock(side_effect=[
+            json.dumps({"id": "publisher/dataset", "sha": sha, "cardData": {"license": "mit"}}),
+            "Dataset card.",
+        ])
+        results, _ = discover("publisher/dataset", {"license": "MIT"}, get)
+        self.assertEqual(results[0]["id"], "huggingface:publisher/dataset")
+        self.assertEqual(results[0]["fit"], "match")
+        self.assertEqual([call.args[0] for call in get.call_args_list], [
+            "https://huggingface.co/api/datasets/publisher/dataset/revision/main",
+            f"https://huggingface.co/datasets/publisher/dataset/raw/{sha}/README.md",
+        ])
+
+    def test_missing_exact_repository_does_not_substitute_a_near_match(self):
+        get = Mock(side_effect=HTTPError("https://huggingface.co/api/datasets/a/b", 404, "Missing", {}, None))
+        results, source = discover("a/b", {}, get)
+        self.assertEqual(results, [])
+        self.assertEqual(source["status"], "empty")
+        self.assertEqual(get.call_count, 1)
+
+    def test_relevance_precedes_filter_fit_but_empty_briefs_use_filters(self):
+        exact = {"id": "huggingface:nyu-mll/glue", "fit": "unknown"}
+        related = {"id": "related", "keyword_hits": ["glue"], "fit": "unknown"}
+        unrelated = {"id": "fashion-mnist", "keyword_hits": [], "fit": "match"}
+        candidates = [unrelated, related, exact]
+        self.assertEqual(rank_shortlist(candidates, "nyu-mll/glue"), [exact, related, unrelated])
+        self.assertEqual(rank_shortlist(candidates)[0], unrelated)
+
     def test_rate_limit_and_malformed_responses_preserve_source_status(self):
         rate_limit = HTTPError("https://zenodo.org/api/records", 429, "Too many requests", {}, None)
         rows, source = discover_zenodo("example", {}, Mock(side_effect=rate_limit))
