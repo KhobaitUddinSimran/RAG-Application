@@ -1,0 +1,94 @@
+[
+  {
+    "id": "fashion-mnist",
+    "name": "Fashion-MNIST",
+    "publisher": "Zalando Research",
+    "url": "https://github.com/zalandoresearch/fashion-mnist",
+    "modality": "Image", "tasks": ["Classification"], "samples": 70000, "access": "Public download", "license": "MIT",
+    "overview": "Image classification benchmark of 28 × 28 grayscale clothing and footwear images. It has 10 classes and a predefined split of 60,000 training and 10,000 test examples.",
+    "access_note": "The authors publish download links for the image and label files.",
+    "license_note": "The author repository presents the dataset under the MIT license.",
+    "license_url": "https://github.com/zalandoresearch/fashion-mnist#license"
+  },
+  {
+    "id": "kmnist",
+    "name": "Kuzushiji-MNIST",
+    "publisher": "Center for Open Data in the Humanities",
+    "url": "https://github.com/rois-codh/kmnist",
+    "modality": "Image", "tasks": ["Classification"], "samples": 70000, "access": "Public download", "license": "CC BY-SA 4.0",
+    "overview": "Balanced character recognition dataset of 28 × 28 grayscale images of historical Japanese characters. It covers 10 classes and includes a 60,000-image training split and a 10,000-image test split.",
+    "access_note": "The project provides images and labels in MNIST and NumPy formats.",
+    "license_note": "The authors state that CC BY-SA 4.0 covers the dataset and provide an attribution statement.",
+    "license_url": "https://github.com/rois-codh/kmnist#license"
+  },
+  {
+    "id": "cifar-10",
+    "name": "CIFAR-10",
+    "publisher": "Alex Krizhevsky, Vinod Nair and Geoffrey Hinton",
+    "url": "https://cave.cs.toronto.edu/kriz/cifar.html",
+    "modality": "Image", "tasks": ["Classification"], "samples": 60000, "access": "Public download", "license": null,
+    "overview": "Object classification benchmark with 60,000 color images at 32 × 32 pixels across 10 classes, including vehicles and animals. It provides 50,000 train and 10,000 test images.",
+    "access_note": "The maintainers list direct download archives and request citation of their technical report.",
+    "license_note": "A dataset license was not identified on the maintainer page. Download availability alone does not establish reuse terms."
+  },
+  {
+    "id": "sms-spam",
+    "name": "SMS Spam Collection",
+    "publisher": "UCI Machine Learning Repository",
+    "url": "https://archive.ics.uci.edu/dataset/228/sms%2Bspam%2Bcollection",
+    "modality": "Text", "tasks": ["Classification"], "samples": 5574, "access": "Public download", "license": "CC BY 4.0",
+    "overview": "Binary text classification dataset with 5,574 mobile SMS messages labeled as spam or ham. It supports message filtering experiments.",
+    "access_note": "UCI lists the message corpus and a download archive.",
+    "license_note": "UCI lists CC BY 4.0 for this dataset."
+  },
+  {
+    "id": "sentiment-sentences",
+    "name": "Sentiment Labelled Sentences",
+    "publisher": "UCI Machine Learning Repository",
+    "url": "https://archive.ics.uci.edu/dataset/331/sentiment%2Blabelled%2Bsentences",
+    "modality": "Text", "tasks": ["Classification"], "samples": 3000, "access": "Public download", "license": "CC BY 4.0",
+    "overview": "Binary sentiment classification with 3,000 English review sentences from IMDb, Amazon and Yelp. Each source contributes 500 positive and 500 negative examples. Neutral sentiment was excluded by design.",
+    "access_note": "UCI lists a download archive with separate text files for each source.",
+    "license_note": "UCI lists CC BY 4.0 for this dataset."
+  },
+  {
+    "id": "bike-sharing",
+    "name": "Bike Sharing",
+    "publisher": "UCI Machine Learning Repository",
+    "url": "https://archive.ics.uci.edu/dataset/275/bike%2Bsharing%2Bdataset",
+    "modality": "Time series", "tasks": ["Forecasting", "Regression"], "samples": 17389, "access": "Public download", "license": "CC BY 4.0",
+    "overview": "Bicycle rental demand in 2011–2012, with 17,389 hourly records and a separate daily file. Weather and seasonal variables accompany the rental counts for regression or time series forecasting.",
+    "access_note": "UCI lists hourly and daily CSV files in the download.",
+    "license_note": "UCI lists CC BY 4.0 for this dataset."
+  },
+  {
+    "id": "bank-marketing",
+    "name": "Bank Marketing",
+    "publisher": "UCI Machine Learning Repository",
+    "url": "https://archive.ics.uci.edu/dataset/222/bank%2Bmarketing",
+    "modality": "Tabular", "tasks": ["Classification"], "samples": 45211, "access": "Public download", "license": "CC BY 4.0",
+    "overview": "Binary classification of term-deposit subscriptions following phone marketing campaigns at a Portuguese bank. The instance count of 45,211 refers to the full bank dataset.",
+    "access_note": "UCI lists download archives that contain multiple variants of the campaign data.",
+    "license_note": "UCI lists CC BY 4.0 for this dataset."
+  },
+  {
+    "id": "dry-bean",
+    "name": "Dry Bean",
+    "publisher": "UCI Machine Learning Repository",
+    "url": "https://archive.ics.uci.edu/dataset/602/dry%2Bbean%2Bdataset",
+    "modality": "Tabular", "tasks": ["Classification"], "samples": 13611, "access": "Public download", "license": "CC BY 4.0",
+    "overview": "Tabular classification of 13,611 dry beans across seven varieties. The published features are 16 measurements of bean size and shape derived from camera images.",
+    "access_note": "UCI distributes the feature table.",
+    "license_note": "UCI lists CC BY 4.0 for this dataset."
+  },
+  {
+    "id": "adult",
+    "name": "Adult Census Income",
+    "publisher": "UCI Machine Learning Repository",
+    "url": "https://archive.ics.uci.edu/dataset/2/adult",
+    "modality": "Tabular", "tasks": ["Classification"], "samples": 48842, "access": "Public download", "license": "CC BY 4.0",
+    "overview": "Binary income classification benchmark based on 48,842 records derived from the 1994 US Census database. It includes demographic attributes and has documented missing values.",
+    "access_note": "UCI lists a public archive with separate training and test files.",
+    "license_note": "UCI lists CC BY 4.0 for this dataset."
+  }
+]

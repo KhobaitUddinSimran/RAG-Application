@@ -1,0 +1,242 @@
+"use strict";
+
+const form = document.querySelector("#search-form");
+const results = document.querySelector("#results");
+const count = document.querySelector("#result-count");
+const announcement = document.querySelector("#announcement");
+const notice = document.querySelector("#notice");
+const coverage = document.querySelector("#coverage");
+const submit = document.querySelector("#submit");
+const catalog = document.querySelector("#catalog");
+const aiStatus = document.querySelector("#ai-status");
+const fields = ["modality", "task", "license", "access"];
+
+const examples = {
+  vision: {
+    brief: "I want to classify grayscale clothing and footwear images with a predefined training and test split.",
+    modality: "Image", task: "Classification", minimum: "50000", license: "Documented", access: "Public download",
+  },
+  spam: {
+    brief: "I need labeled SMS text messages to train a binary spam detector.",
+    modality: "Text", task: "Classification", minimum: "5000", license: "CC BY 4.0", access: "Public download",
+  },
+  forecast: {
+    brief: "I want to forecast hourly bicycle rental demand using weather and season variables.",
+    modality: "Time series", task: "Forecasting", minimum: "10000", license: "Documented", access: "Public download",
+  },
+};
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function sourceLink(text, href) {
+  const link = element("a", text);
+  link.href = href;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  return link;
+}
+
+function emptyState(title, description) {
+  const box = element("div", "", "empty");
+  const mark = element("span", "⌕", "empty-mark");
+  mark.setAttribute("aria-hidden", "true");
+  box.append(mark, element("h3", title), element("p", description));
+  results.replaceChildren(box);
+}
+
+function evidenceList(title) {
+  const section = element("details");
+  const list = element("ul", "", "evidence-list");
+  section.append(element("summary", title), list);
+  return { section, list };
+}
+
+function addEvidence(list, status, title, detail, sources) {
+  const line = element("li");
+  const labels = {
+    pass: "Met", fail: "Unmet", unknown: "Unknown", supported: "Supported", conflict: "Conflict",
+  };
+  if (status) line.append(element("span", labels[status], "badge " + status));
+  line.append(element("strong", title));
+  if (detail) line.append(element("p", detail));
+  for (const [index, source] of sources.entries()) {
+    if (index) line.append(" · ");
+    line.append(sourceLink(source.title, source.url));
+  }
+  list.append(line);
+}
+
+function datasetCard(item, hasBrief) {
+  const card = element("article", "", "card");
+  const head = element("div", "", "card-head");
+  const titleGroup = element("div");
+  const title = element("h3");
+  title.append(sourceLink(item.name, item.url));
+  titleGroup.append(title, element("p", item.publisher, "publisher"));
+  const fitLabels = { match: "Meets filters", miss: "Filter conflict", unknown: "Filter unverified", candidate: "Candidate" };
+  head.append(titleGroup, element("span", fitLabels[item.fit], "badge " + item.fit));
+  card.append(head, element("p", item.summary || item.evidence.overview.text, "overview"));
+  const size = item.samples === null ? "Size unverified" : item.samples.toLocaleString("en-US") + " examples";
+  card.append(element("p", [item.modality || "Modality unverified", size, item.license || "License unverified"].join(" · "), "metadata"));
+  if (item.keyword_hits.length) {
+    card.append(element("p", "Brief keywords · " + item.keyword_hits.join(", "), "metadata"));
+  } else if (hasBrief && !item.summary) {
+    card.append(element("p", "Retrieved by filters · No brief keywords matched", "metadata"));
+  }
+  if (item.checks.length) {
+    const checks = evidenceList("Filter checks · " + item.checks.length);
+    for (const check of item.checks) {
+      const source = item.evidence[check.evidence];
+      addEvidence(checks.list, check.status, check.label, check.observed || "No verified value was found.",
+        source && check.status !== "unknown" ? [source] : []);
+    }
+    card.append(checks.section);
+  }
+  if (item.review.length) {
+    const review = evidenceList("AI brief review · " + item.review.length);
+    review.section.open = true;
+    for (const criterion of item.review) {
+      addEvidence(review.list, criterion.status, criterion.requirement, criterion.reason,
+        criterion.evidence_ids.map(key => item.evidence[key]));
+    }
+    card.append(review.section);
+  }
+  const sources = evidenceList("Source evidence");
+  for (const evidence of Object.values(item.evidence)) {
+    addEvidence(sources.list, null, evidence.title, evidence.text, [evidence]);
+  }
+  if (sources.list.childElementCount) card.append(sources.section);
+  return card;
+}
+
+function showNotice(message) {
+  notice.textContent = message || "";
+  notice.hidden = !message;
+}
+
+function showCoverage(sources = []) {
+  const labels = {
+    ok: "searched", empty: "no results", unavailable: "unavailable",
+    rate_limited: "rate limited", skipped: "add a brief to search", partial: "dataset card unavailable",
+  };
+  coverage.textContent = sources.map(source => source.name + " · " + labels[source.status]).join(" / ");
+  coverage.hidden = !sources.length;
+}
+
+function resetResults() {
+  showCoverage();
+  count.textContent = "";
+  announcement.textContent = "";
+  showNotice(null);
+  emptyState("Your shortlist starts here", "Enter a brief or try an example to see dataset candidates and their evidence.");
+}
+
+let activeRequest;
+
+form.addEventListener("submit", async event => {
+  event.preventDefault();
+  const values = new FormData(form);
+  const filters = Object.fromEntries(fields.map(name => [name, values.get(name)]));
+  const minimum = values.get("minimum");
+  if (minimum) filters.minimum = Number(minimum);
+  const controller = new AbortController();
+  activeRequest?.abort();
+  activeRequest = controller;
+  submit.disabled = true;
+  showNotice(null);
+  count.textContent = "";
+  showCoverage();
+  const online = values.has("search_online");
+  const loading = values.has("use_ai") ? "Retrieving sources and reviewing your brief…"
+    : online ? "Searching Hugging Face and the local catalog…" : "Searching the catalog…";
+  announcement.textContent = loading;
+  emptyState("Finding datasets", loading);
+
+  try {
+    const response = await fetch("/api/search", {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
+      body: JSON.stringify({ brief: values.get("brief"), filters, use_ai: values.has("use_ai"), mode: online ? "online" : "catalog" }),
+    });
+    const data = await response.json();
+    if (activeRequest !== controller) return;
+    if (!response.ok) {
+      showNotice(data.error || "Search failed.");
+      announcement.textContent = notice.textContent;
+      emptyState("Check your search", "Add a brief or adjust the selected filters.");
+      return;
+    }
+    showNotice(data.warning);
+    if (online) showCoverage(data.sources);
+    const total = data.results.length;
+    count.textContent = total + (total === 1 ? " candidate" : " candidates");
+    announcement.textContent = count.textContent + " shown." + (data.warning ? " " + data.warning : "");
+    if (total) {
+      const hasBrief = Boolean(values.get("brief").trim());
+      results.replaceChildren(...data.results.map(item => datasetCard(item, hasBrief)));
+    }
+    else emptyState("No candidates found", "Try a shorter topic or loosen a filter.");
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    announcement.textContent = "The catalog server could not be reached.";
+    emptyState("Search unavailable", "Check that the local server is running and try again.");
+  } finally {
+    if (activeRequest === controller) {
+      activeRequest = null;
+      submit.disabled = false;
+    }
+  }
+});
+
+document.querySelector("#clear").addEventListener("click", () => {
+  activeRequest?.abort();
+  activeRequest = null;
+  submit.disabled = false;
+  form.reset();
+  resetResults();
+  form.elements.brief.focus();
+});
+
+for (const button of document.querySelectorAll("[data-example]")) {
+  button.disabled = true;
+  button.addEventListener("click", () => {
+    const example = examples[button.dataset.example];
+    for (const [field, value] of Object.entries(example)) form.elements[field].value = value;
+    submit.disabled = false;
+    form.requestSubmit();
+  });
+}
+
+document.querySelector("#open-catalog").addEventListener("click", () => catalog.showModal());
+
+async function loadCatalog() {
+  try {
+    const response = await fetch("/api/catalog");
+    if (!response.ok) throw new Error("Catalog request failed");
+    const data = await response.json();
+    for (const name of fields) {
+      for (const value of data.options[name]) form.elements[name].append(new Option(value, value));
+    }
+    form.elements.use_ai.disabled = !data.ai_available;
+    aiStatus.textContent = data.ai_available ? "Sends your brief to OpenAI when enabled" : "Available with an OpenAI API key";
+    document.querySelector("#catalog-count").textContent = data.count + " cataloged datasets";
+    const items = data.datasets.map(item => {
+      const row = element("div", "", "catalog-item");
+      row.append(sourceLink(item.name, item.url),
+        element("p", [item.modality, item.publisher, item.license || "License unverified"].join(" · "), "metadata"));
+      return row;
+    });
+    document.querySelector("#catalog-items").replaceChildren(...items);
+    document.querySelector("#open-catalog").disabled = false;
+    for (const button of document.querySelectorAll("[data-example]")) button.disabled = false;
+  } catch {
+    aiStatus.textContent = "Catalog unavailable";
+    showNotice("The catalog could not be loaded. Reload after checking the local server.");
+  }
+}
+
+loadCatalog();

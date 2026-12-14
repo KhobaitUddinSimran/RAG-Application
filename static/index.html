@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Find datasets for your research and verify each match against the source.">
+  <title>Dataset Scout</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="Dataset Scout home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Dataset Scout</a>
+      <button class="catalog-link" type="button" id="open-catalog" disabled>Browse catalog <span aria-hidden="true">↗</span></button>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>Find the right dataset<br class="hero-break"> for your project.</h1>
+        <p>Describe what you want to build, check the constraints that matter, and trace each result back to its source.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    </section>
+    <div class="workspace">
+      <section class="panel" aria-labelledby="brief-heading">
+        <div class="panel-heading">
+          <h2 id="brief-heading">Project brief</h2>
+          <button id="clear" class="text-button" type="button">Clear</button>
+        </div>
+        <form id="search-form">
+          <label class="sr-only" for="brief">Describe your project</label>
+          <textarea id="brief" name="brief" rows="4" maxlength="1200" placeholder="I want to classify clothing images using a dataset with a predefined train and test split."></textarea>
+          <div class="examples"><span>Try an example</span>
+            <button type="button" data-example="vision">Clothing images</button>
+            <button type="button" data-example="spam">SMS spam</button>
+            <button type="button" data-example="forecast">Bike demand</button>
+          </div>
+          <fieldset>
+            <legend>Required filters</legend>
+            <div class="filters">
+              <label>Modality<select id="modality" name="modality"><option value="">Any</option></select></label>
+              <label>Task<select id="task" name="task"><option value="">Any</option></select></label>
+              <label>Minimum examples<input name="minimum" type="number" min="1" max="1000000000" step="1" placeholder="No minimum"></label>
+              <label>License<select id="license" name="license"><option value="">Any</option></select></label>
+              <label>Access<select id="access" name="access"><option value="">Any</option></select></label>
+            </div>
+          </fieldset>
+          <div class="ai-setting">
+            <label><input name="search_online" type="checkbox"> Search Hugging Face</label>
+            <span>Sends your brief to Hugging Face</span>
+          </div>
+          <div class="ai-setting">
+            <label><input name="use_ai" type="checkbox" disabled> AI review of brief</label>
+            <span id="ai-status">Checking availability…</span>
+          </div>
+          <button class="primary" id="submit" type="submit">Find datasets <span aria-hidden="true">→</span></button>
+        </form>
+      </section>
+      <section class="results" aria-labelledby="result-heading">
+        <div class="result-heading"><h2 id="result-heading">Results</h2><span id="result-count"></span></div>
+        <p id="announcement" role="status" class="sr-only"></p>
+        <p id="coverage" class="metadata" hidden></p>
+        <p id="notice" class="notice" hidden></p>
+        <div id="results">
+          <div class="empty">
+            <span class="empty-mark" aria-hidden="true">⌕</span>
+            <h3>Your shortlist starts here</h3>
+            <p>Enter a brief or try an example to see dataset candidates and their evidence.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+    <footer><span>Dataset Scout</span><span id="catalog-count"></span></footer>
+  </main>
+  <dialog id="catalog">
+    <div class="dialog-heading"><h2>Dataset catalog</h2><form method="dialog"><button type="submit" class="text-button">Close</button></form></div>
+    <div id="catalog-items"></div>
+  </dialog>
+</body>
+</html>
