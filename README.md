@@ -24,15 +24,15 @@ Select **Compare** on up to three results to see their metadata and filter evide
 
 ### Enable the LLM
 
-Create a key in [Groq Console](https://console.groq.com/keys). In zsh, enter it at the hidden prompt, then start the app.
+Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/api-keys). In zsh, enter it at the hidden prompt, then start the app.
 
 ```zsh
-read -rs 'GROQ_API_KEY?Groq API key: '
-export GROQ_API_KEY
+read -rs 'GEMINI_API_KEY?Gemini API key: '
+export GEMINI_API_KEY
 python3 app.py
 ```
 
-Enable **AI review of brief** before submitting a search. You can type up to five requirements or choose **Suggest from brief** and edit the suggestions. Groq receives the brief for suggestions and receives the brief, edited requirements, and retrieved evidence for review. The key stays on the server. The default is `openai/gpt-oss-120b` hosted by Groq. To change models, set `GROQ_MODEL` to `openai/gpt-oss-20b`. Both models support [strict structured outputs](https://console.groq.com/docs/structured-outputs) and have [free-tier limits](https://console.groq.com/docs/rate-limits). Search and explicit filters work without a key.
+Enable **AI review of brief** before submitting a search. You can type up to five requirements or choose **Suggest from brief** and edit the suggestions. Gemini receives the brief for suggestions and receives the brief, edited requirements, and retrieved evidence for review. The key stays on the server. The default is `gemini-3.8-flash`. Set `GEMINI_MODEL` to another model that supports [structured output](https://aistudio.google.com/docs/structured-output) if needed. Google lists Gemini 3.8 Flash text generation on its [free tier](https://aistudio.google.com/docs/pricing#gemini-3.8-flash) and may use free-tier prompts and responses to improve its products. Search and explicit filters work without a key.
 
 ## How matching works
 

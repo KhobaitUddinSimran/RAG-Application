@@ -413,7 +413,7 @@ async function loadCatalog() {
       for (const value of data.options[name]) form.elements[name].append(new Option(value, value));
     }
     form.elements.use_ai.disabled = !data.ai_available;
-    aiStatus.textContent = data.ai_available ? "Sends your brief to Groq when enabled" : "Available with a Groq API key";
+    aiStatus.textContent = data.ai_available ? "Sends your brief to Gemini when enabled" : "Available with a Gemini API key";
     document.querySelector("#catalog-count").textContent = data.count + " cataloged datasets";
     const items = data.datasets.map(item => {
       const row = element("div", "", "catalog-item");

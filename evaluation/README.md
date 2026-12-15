@@ -38,7 +38,7 @@ Captured December 15, 2026, Malaysia time, on Python 3.13.3 and macOS arm64. Thi
 - The frozen **SQuAD** pool contains SQuAD v2 and misses the specified SQuAD v1 record. A separate live check confirmed direct lookup of `rajpurkar/squad` now returns that repository first. The frozen pool still measures ranking on the original retrieval results.
 - The **handwritten digits** paraphrase misses the specified MNIST ID. Other returned datasets may fit. Annotate topical relevance across alternatives before drawing conclusions from exact-target recall.
 
-The next evaluation pass needs more Zenodo targets and independently audited citation support. Groq performance and model usage remain unmeasured because this benchmark ran without a Groq key.
+The next evaluation pass needs more Zenodo targets and independently audited citation support. This keyless benchmark did not measure model review or usage.
 
 On the first frozen pool, the current ranker retains **18/21 known targets** in the top 10. Judged precision@5 is **6/15** across the five selected queries, with **15/25** returned positions judged. This matches provider order on this subset. The GLUE case was a known regression used in development, so the replay is not an independent post-tuning test.
 

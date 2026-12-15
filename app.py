@@ -75,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not brief:
                     return self.send_json(400, {"error": "Add a project brief first."})
                 if not llm.configured():
-                    return self.send_json(503, {"error": "Requirement suggestions need a Groq API key."})
+                    return self.send_json(503, {"error": "Requirement suggestions need a Gemini API key."})
                 suggestions = llm.suggest_requirements(brief)
                 if suggestions is None:
                     return self.send_json(503, {"error": "Suggestions are unavailable. You can enter requirements manually."})
@@ -98,7 +98,7 @@ class Handler(BaseHTTPRequestHandler):
         warning = None
         reviews = {}
         if use_ai and not llm.configured():
-            warning = "AI review needs a Groq API key. Showing search results."
+            warning = "AI review needs a Gemini API key. Showing search results."
         elif use_ai and not brief:
             warning = "Add a project brief to use AI review."
         elif use_ai and results:

@@ -53,26 +53,40 @@ class ReviewTests(unittest.TestCase):
         self.criterion = {"requirement": "Spam labels", "reason": "The corpus labels spam and ham.",
                           "status": "supported", "evidence_ids": ["overview"]}
 
-    @patch.dict(os.environ, {"GROQ_API_KEY": "local-mock-key", "GROQ_MODEL": ""})
+    @patch.dict(os.environ, {"GEMINI_API_KEY": "local-mock-key", "GEMINI_MODEL": ""})
     @patch("llm.urlopen")
     def test_response_contract(self, open_url):
         model_review = {"reviews": [{"dataset_id": "sms-spam", "criteria": [self.criterion]}]}
-        response = {"choices": [{"finish_reason": "stop",
-                                 "message": {"content": json.dumps(model_review)}}]}
+        answer = json.dumps(model_review)
+        response = {"candidates": [{"finishReason": "STOP", "content": {"parts": [
+            {"thought": True, "text": "Internal reasoning"},
+            {"text": answer[:15]}, {"text": answer[15:]},
+        ]}}]}
         open_url.return_value = io.BytesIO(json.dumps(response).encode())
         self.assertEqual(llm.review("sms spam", self.results), {"sms-spam": [self.criterion]})
         request = open_url.call_args.args[0]
         payload = json.loads(request.data)
-        self.assertEqual(request.full_url, "https://api.groq.com/openai/v1/chat/completions")
-        self.assertEqual(payload["model"], "openai/gpt-oss-120b")
-        self.assertTrue(payload["response_format"]["json_schema"]["strict"])
-        self.assertIn("spam or ham", payload["messages"][1]["content"])
+        self.assertEqual(request.full_url,
+                         "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent")
+        self.assertEqual(request.get_header("X-goog-api-key"), "local-mock-key")
+        response_format = payload["generationConfig"]["responseFormat"]["text"]
+        self.assertEqual(response_format["mimeType"], "APPLICATION_JSON")
+        self.assertEqual(response_format["schema"], llm.REVIEW_SCHEMA)
+        self.assertIn("spam or ham", payload["contents"][0]["parts"][0]["text"])
 
-    @patch.dict(os.environ, {"GROQ_API_KEY": "local-mock-key"})
+    @patch.dict(os.environ, {"GEMINI_API_KEY": "local-mock-key"})
     @patch("llm.urlopen", side_effect=TimeoutError)
     def test_provider_failure_keeps_review_optional(self, _):
         self.assertEqual(llm.review("sms spam", self.results, ["Spam labels"]), {})
         self.assertIsNone(llm.suggest_requirements("sms spam"))
+
+    @patch.dict(os.environ, {"GEMINI_API_KEY": "local-mock-key"})
+    @patch("llm.urlopen")
+    def test_blocked_or_truncated_output_is_not_used(self, open_url):
+        for response in ({"promptFeedback": {"blockReason": "SAFETY"}},
+                         {"candidates": [{"finishReason": "MAX_TOKENS"}]}):
+            open_url.return_value = io.BytesIO(json.dumps(response).encode())
+            self.assertIsNone(llm.suggest_requirements("sms spam"))
 
     @patch("llm.structured_completion", return_value={"requirements": ["Spam labels"]})
     def test_requirement_suggestions_are_editable(self, _):
@@ -81,7 +95,7 @@ class ReviewTests(unittest.TestCase):
         reply = {"reviews": [{"dataset_id": "sms-spam", "criteria": [self.criterion]}]}
         with patch("llm.structured_completion", return_value=reply) as completion:
             review = llm.review("SMS data with spam labels", self.results, [edited])
-        self.assertEqual(completion.call_args.args[3]["requirements"], [edited])
+        self.assertEqual(completion.call_args.args[2]["requirements"], [edited])
         self.assertEqual(review["sms-spam"][0]["requirement"], edited)
         self.assertEqual(review["sms-spam"][0]["status"], "unknown")
 

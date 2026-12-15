@@ -98,11 +98,11 @@ In the first development session, implement the single Hugging Face vertical sli
 
 **Search online** queries Hugging Face and Zenodo concurrently, shows independent outcomes, and merges candidates with matching version DOIs. A bounded in-memory cache reuses successful responses within each 60-second cache window. Results check supported publisher declarations for license, access, and Hugging Face split counts and supported tasks. The interface links evidence per requirement and flags missing or conflicting facts.
 
-Optional AI review now uses Groq's `openai/gpt-oss-120b` model. Users can suggest and edit requirements, and the app selects evidence for each edited requirement before validating the model's citations. Automated tests cover the Groq request and response contract and provider failure. The live Groq smoke run remains pending until a `GROQ_API_KEY` is available.
+Optional AI review now uses `gemini-3.8-flash`. Users can suggest and edit requirements, and the app selects evidence for each edited requirement before validating the model's citations. Automated tests cover the Gemini request and response contract and provider failure. The live Gemini smoke run remains pending until a `GEMINI_API_KEY` is available.
 
 The [evaluation baseline](evaluation/README.md) is reproducible from two saved provider captures. It covers 20 queries and records 52 deterministic requirement judgments. The first run compared three rankings and found weak topical placement on the GLUE query and intermittent Zenodo timeouts. Zenodo relevance labels and an independent citation audit remain open.
 
-Online search now prioritizes exact IDs and topical matches within the shortlist and looks up explicit Hugging Face repository IDs directly. The replay records the old and new rankings. Results support side-by-side comparison of up to three datasets and JSON export with query settings, source coverage, and evidence links. Release automation, a demo, and a live Groq verification remain open.
+Online search now prioritizes exact IDs and topical matches within the shortlist and looks up explicit Hugging Face repository IDs directly. The replay records the old and new rankings. Results support side-by-side comparison of up to three datasets and JSON export with query settings, source coverage, and evidence links. Release automation, a demo, and live Gemini verification remain open.
 
 ## 7. Evaluation and release gates
 
