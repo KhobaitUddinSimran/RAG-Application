@@ -14,9 +14,11 @@ Open [Dataset Scout](http://127.0.0.1:8000). Try **Clothing images**, **SMS spam
 
 ### Search online
 
-Enter a short dataset topic such as `mnist`, enable **Search online**, and select **Find datasets**. Dataset Scout searches [Hugging Face](https://huggingface.co/docs/hub/api) and [Zenodo](https://developers.zenodo.org/#records) concurrently and shows each source's status. It returns up to one Hugging Face candidate and three Zenodo candidates alongside local matches. Results with the same explicit version DOI share one card. Open **Source evidence** for the Hugging Face dataset card or the Zenodo record description. Online discovery and filter checks work without an API key.
+Enter a dataset topic such as `air quality` or `Football off the ball Movement`, enable **Search online**, and select **Find datasets**. Dataset Scout searches the local catalog plus [Hugging Face](https://huggingface.co/docs/hub/api), [Zenodo](https://developers.zenodo.org/#records), [DataCite](https://support.datacite.org/docs/rest-api), [Data.europa.eu](https://data.europa.eu/api/hub/search/), [Kaggle](https://www.kaggle.com/docs/api), [GitHub](https://docs.github.com/en/rest/search/search#search-repositories), and the [BigQuery public datasets project](https://docs.cloud.google.com/bigquery/public-data). Each provider reports its own status. The shortlist is bounded per source, and results with the same explicit DOI share one card. GitHub candidates require dataset evidence in the repository README. Do not infer a dataset license from the repository's software license.
 
-Filter checks link to available publisher declarations. Hugging Face count checks use documented splits for a single configuration. Use **Example count scope** to choose total, training, validation, or test examples. Zenodo checks supported record licenses and explicit access metadata. Missing facts, ambiguous counts, and disagreements between merged records stay unverified. The checks assess the cited metadata and do not download dataset files.
+BigQuery uses the public project's dataset listing API and links to the console. It reads metadata and does not run SQL or export data. To enable it, set `BIGQUERY_ACCESS_TOKEN` to a Google Cloud OAuth access token with BigQuery or Cloud Platform scope before starting the app. If Google requires a quota project, set `BIGQUERY_QUOTA_PROJECT` to your project ID. Refresh the token when it expires. Kaggle tries public listing and supports a server-side `KAGGLE_API_TOKEN` when authentication is needed. Keep those values in your local Git-ignored `.env`.
+
+Filter checks link to available source declarations. Hugging Face count checks use documented splits for a single configuration. Use **Example count scope** to choose total, training, validation, or test examples. Zenodo checks supported record licenses and explicit access metadata. DataCite, Data.europa.eu, and Kaggle report supported license declarations when available. Public listings leave file access unverified unless the source explicitly provides suitable evidence. Missing facts, ambiguous counts, and disagreements between merged records stay unverified.
 
 Enter an exact Hugging Face identifier such as `rajpurkar/squad` to look up that repository directly. For online searches, exact and topic matches rank ahead of results found by filter compatibility alone.
 
@@ -31,6 +33,8 @@ read -rs 'GEMINI_API_KEY?Gemini API key: '
 export GEMINI_API_KEY
 python3 app.py
 ```
+
+If you keep the environment variables in a local Git-ignored `.env` file as shell exports, start the app with `source .env && python3 app.py`.
 
 Enable **AI review of brief** before submitting a search. You can type up to five requirements or choose **Suggest from brief** and edit the suggestions. Gemini receives the brief for suggestions and receives the brief, edited requirements, and retrieved evidence for review. The key stays on the server. The default is `gemini-3.8-flash`. Set `GEMINI_MODEL` to another model that supports [structured output](https://aistudio.google.com/docs/structured-output) if needed. Google lists Gemini 3.8 Flash text generation on its [free tier](https://aistudio.google.com/docs/pricing#gemini-3.8-flash) and may use free-tier prompts and responses to improve its products. Search and explicit filters work without a key.
 

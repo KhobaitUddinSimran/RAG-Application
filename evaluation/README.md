@@ -14,7 +14,7 @@ To measure current repository behavior and compare it with the frozen capture, w
 python3 -m evaluation.benchmark --capture --snapshot /tmp/dataset-scout-live.json --compare-to evaluation/snapshot.json
 ```
 
-Live capture sends the fixed query set to Hugging Face and Zenodo. It starts each cold search with an empty in-process cache and immediately repeats it to measure cache reuse. Cold latency covers online discovery, normalization, and merging in one local process. Fetch counts are uncached transport calls; provider HTTP redirects may add round trips. Successful cache hits produce no transport call. Failed responses are eligible for another attempt during the repeat.
+Live capture sends the fixed query set to the configured discovery sources. The frozen captures used Hugging Face and Zenodo. New captures also query DataCite. Each cold search starts with an empty in-process cache and is immediately repeated to measure cache reuse. Cold latency covers online discovery, normalization, and merging in one local process. Fetch counts are uncached transport calls; provider HTTP redirects may add round trips. Successful cache hits produce no transport call. Failed responses are eligible for another attempt during the repeat.
 
 ## Data and scoring
 

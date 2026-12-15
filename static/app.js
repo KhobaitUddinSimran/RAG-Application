@@ -243,8 +243,8 @@ function showNotice(message) {
 function showCoverage(sources = []) {
   const labels = {
     ok: "searched", empty: "no results", unavailable: "unavailable",
-    rate_limited: "rate limited", skipped: "add a brief to search", partial: "dataset card unavailable",
-    timeout: "timed out",
+    rate_limited: "rate limited", skipped: "add a brief to search", partial: "partial results",
+    timeout: "timed out", auth_required: "credentials needed", limited: "search limit reached",
   };
   coverage.textContent = sources.map(source => {
     const found = source.found > 0 ? " (" + source.found + " found)" : "";
@@ -332,7 +332,7 @@ form.addEventListener("submit", async event => {
   showCoverage();
   const online = values.has("search_online");
   const loading = values.has("use_ai") ? "Retrieving sources and reviewing your brief…"
-    : online ? "Searching Hugging Face, Zenodo, and the local catalog…" : "Searching the catalog…";
+    : online ? "Searching dataset sources…" : "Searching the catalog…";
   announcement.textContent = loading;
   emptyState("Finding datasets", loading);
 
@@ -366,7 +366,13 @@ form.addEventListener("submit", async event => {
       resultActions.hidden = false;
       renderComparison();
     }
-    else emptyState("No candidates found", "Try a shorter topic or loosen a filter.");
+    else {
+      const incomplete = online && data.sources.some(source =>
+        ["timeout", "unavailable", "rate_limited", "auth_required", "limited"].includes(source.status));
+      emptyState("No candidates found", incomplete
+        ? "Some sources did not complete the search. Try again or use a shorter dataset topic."
+        : "Try a dataset name, a shorter topic, or broader filters.");
+    }
   } catch (error) {
     if (controller.signal.aborted) return;
     announcement.textContent = "The catalog server could not be reached.";

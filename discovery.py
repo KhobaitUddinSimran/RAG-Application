@@ -1,12 +1,14 @@
-"""Bounded public dataset discovery across Hugging Face and Zenodo."""
+"""Bounded public dataset discovery across research and data repositories."""
+from base64 import b64decode
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from html.parser import HTMLParser
 import json
+import os
 import re
 from time import monotonic
 from urllib.error import HTTPError, URLError
-from urllib.parse import unquote, urlencode, urlsplit
+from urllib.parse import quote, unquote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from selector import requirement_checks, tokens
@@ -15,7 +17,15 @@ from selector import requirement_checks, tokens
 HOST = "huggingface.co"
 BASE = f"https://{HOST}"
 ZENODO = "https://zenodo.org"
+DATACITE = "https://api.datacite.org"
+EUROPA = "https://data.europa.eu"
+KAGGLE = "https://www.kaggle.com"
+GITHUB = "https://api.github.com"
+BIGQUERY_PROJECT = "bigquery-public-data"
+BIGQUERY_DATASETS = f"https://bigquery.googleapis.com/bigquery/v2/projects/{BIGQUERY_PROJECT}/datasets"
+SOCCER_TRACKING_QUERY = '(soccer OR football) AND ("player tracking" OR "tracking data")'
 TIMEOUT = 4
+DATACITE_TIMEOUT = 7
 MAX_BYTES = 256 * 1024
 REPO_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*(?:/[A-Za-z0-9][A-Za-z0-9_.-]*)?")
 REVISION = re.compile(r"[0-9a-f]{40}")
@@ -31,8 +41,14 @@ class ProviderRedirect(HTTPRedirectHandler):
 
 @lru_cache(maxsize=128)
 def fetch_cached(url, cache_window):
-    request = Request(url, headers={"User-Agent": "DatasetScout/0.1"})
-    with build_opener(ProviderRedirect()).open(request, timeout=TIMEOUT) as response:
+    return read_response(url)
+
+
+def read_response(url, headers=None):
+    request = Request(url, headers={"User-Agent": "DatasetScout/0.1", "Accept": "application/json",
+                                    **(headers or {})})
+    timeout = DATACITE_TIMEOUT if urlsplit(url).netloc == "api.datacite.org" else TIMEOUT
+    with build_opener(ProviderRedirect()).open(request, timeout=timeout) as response:
         body = response.read(MAX_BYTES + 1)
     if len(body) > MAX_BYTES:
         raise ValueError("Provider response exceeded the size limit.")
@@ -46,6 +62,8 @@ def fetch(url):
 def failure_status(error):
     if isinstance(error, HTTPError) and error.code == 429:
         return "rate_limited"
+    if isinstance(error, HTTPError) and error.code == 401:
+        return "auth_required"
     if isinstance(error, URLError):
         error = error.reason
     return "timeout" if isinstance(error, TimeoutError) else "unavailable"
@@ -196,42 +214,84 @@ def card_excerpt(card):
     return excerpt if len(excerpt) <= 650 else excerpt[:647].rstrip() + "…"
 
 
+def tracking_brief(brief):
+    words = set(tokens(brief))
+    return bool(words & {"football", "soccer"}) and (
+        bool(words & {"tracking", "trajectories"}) or {"ball", "movement"} <= words
+        or re.search(r"\boff[\s-]+(?:the[\s-]+)?ball\b", brief, re.I) is not None
+    )
+
+
+def hub_listings(get, brief, tracking):
+    terms = list(dict.fromkeys(tokens(brief)))
+    queries = [brief]
+    if tracking:
+        queries += ["soccertrack", "soccer"]
+    elif len(terms) > 1:
+        queries += [" ".join(terms[:2]), terms[0]]
+    candidates = {}
+    for query in dict.fromkeys(queries):
+        params = urlencode({"search": query, "limit": 10})
+        try:
+            rows = json.loads(get(f"{BASE}/api/datasets?{params}"))
+            if not isinstance(rows, list):
+                raise ValueError("Invalid Hugging Face search response.")
+        except (OSError, ValueError, RecursionError):
+            if candidates:
+                break
+            raise
+        for row in rows[:10]:
+            if not isinstance(row, dict) or row.get("private") or row.get("disabled"):
+                continue
+            repo = row.get("id")
+            if isinstance(repo, str) and REPO_ID.fullmatch(repo):
+                candidates.setdefault(repo, row)
+        if candidates and (not tracking or len(candidates) >= 3):
+            break
+    return candidates
+
+
 def discover(brief, filters, get=fetch):
-    """Return one discovered candidate and the independent source outcome."""
+    """Return a bounded Hugging Face shortlist and source outcome."""
     source = {"name": "Hugging Face", "status": "unavailable", "found": 0, "cards_read": 0}
     if not brief:
         return [], {**source, "status": "skipped"}
     exact = brief.strip()
     exact_lookup = "/" in exact and REPO_ID.fullmatch(exact) is not None
-    query = urlencode({"search": brief, "limit": 5})
+    tracking = not exact_lookup and tracking_brief(brief)
     details = None
     try:
         if exact_lookup:
             details = json.loads(get(f"{BASE}/api/datasets/{exact}/revision/main"))
             if not isinstance(details, dict) or not isinstance(details.get("id"), str):
                 return [], source
-            rows = [details] if details["id"].casefold() == exact.casefold() else []
+            repo = details["id"]
+            candidates = {repo: details} if (
+                REPO_ID.fullmatch(repo) and repo.casefold() == exact.casefold()
+                and not details.get("private") and not details.get("disabled")
+            ) else {}
         else:
-            rows = json.loads(get(f"{BASE}/api/datasets?{query}"))
-            if not isinstance(rows, list):
-                return [], source
+            candidates = hub_listings(get, brief, tracking)
     except HTTPError as error:
         status = "empty" if exact_lookup and error.code == 404 else failure_status(error)
         return [], {**source, "status": status}
     except (OSError, ValueError, RecursionError) as error:
         return [], {**source, "status": failure_status(error)}
 
-    candidates = {}
-    for row in rows[:5]:
-        if not isinstance(row, dict) or row.get("private") or row.get("disabled"):
-            continue
-        repo = row.get("id")
-        if isinstance(repo, str) and REPO_ID.fullmatch(repo):
-            candidates.setdefault(repo, row)
     if not candidates:
         return [], {**source, "status": "empty"}
+    repo_rows = list(candidates.items())
+    if tracking:
+        repo_rows.sort(key=lambda item: "track" not in item[0].casefold())
+    repo_rows = repo_rows[:3]
+    with ThreadPoolExecutor(max_workers=len(repo_rows)) as pool:
+        entries = list(pool.map(lambda item: hub_candidate(*item, filters, get, details), repo_rows))
+    cards_read = sum("overview" in entry["evidence"] for entry in entries)
+    return entries, {**source, "status": "ok" if cards_read == len(entries) else "partial",
+                     "found": len(candidates), "cards_read": cards_read}
 
-    repo, row = next(iter(candidates.items()))
+
+def hub_candidate(repo, row, filters, get, details):
     page = f"{BASE}/datasets/{repo}"
     sha = row.get("sha", "")
     revision = sha if isinstance(sha, str) and REVISION.fullmatch(sha) else "main"
@@ -257,8 +317,7 @@ def discover(brief, filters, get=fetch):
     except (OSError, ValueError, RecursionError):
         pass
     refresh_checks(entry, filters)
-    return [entry], {**source, "status": "ok" if excerpt else "partial",
-                     "found": len(candidates), "cards_read": int(bool(excerpt))}
+    return entry
 
 
 class DescriptionText(HTMLParser):
@@ -278,8 +337,8 @@ def discover_zenodo(brief, filters, get=fetch):
     terms = re.findall(r"[^\W_]+", brief, flags=re.UNICODE)
     if not terms:
         return [], {**source, "status": "empty"}
-    query = urlencode({"q": " ".join('"' + term + '"' for term in terms[:20]),
-                       "type": "dataset", "size": 5})
+    expression = SOCCER_TRACKING_QUERY if tracking_brief(brief) else " ".join(f'"{term}"' for term in terms[:20])
+    query = urlencode({"q": expression, "type": "dataset", "size": 5})
     try:
         body = json.loads(get(f"{ZENODO}/api/records?{query}"))
         rows = body["hits"]["hits"]
@@ -331,6 +390,297 @@ def discover_zenodo(brief, filters, get=fetch):
     return candidates[:3], {**source, "status": "ok" if candidates else "empty", "found": len(candidates)}
 
 
+def discover_datacite(brief, filters, get=fetch):
+    source = {"name": "DataCite", "status": "unavailable", "found": 0}
+    terms = list(dict.fromkeys(tokens(brief)))
+    if not terms:
+        return [], {**source, "status": "skipped" if not brief else "empty"}
+    expression = SOCCER_TRACKING_QUERY if tracking_brief(brief) else " AND ".join(
+        f'"{term}"' for term in terms[:4]
+    )
+    params = urlencode({"query": expression, "resource-type-id": "dataset",
+                        "sort": "relevance", "page[size]": 8})
+    try:
+        rows = json.loads(get(f"{DATACITE}/dois?{params}"))["data"]
+        if not isinstance(rows, list):
+            return [], source
+    except (OSError, ValueError, TypeError, KeyError, RecursionError) as error:
+        return [], {**source, "status": failure_status(error)}
+
+    candidates = []
+    for row in rows[:8]:
+        metadata = row.get("attributes") if isinstance(row, dict) else None
+        if not isinstance(metadata, dict):
+            continue
+        resource = metadata.get("types")
+        doi = normalize_doi(metadata.get("doi") or row.get("id"))
+        if not doi or not isinstance(resource, dict) or resource.get("resourceTypeGeneral") != "Dataset":
+            continue
+        titles = metadata.get("titles")
+        title = next((entry["title"].strip() for entry in titles
+                      if isinstance(entry, dict) and isinstance(entry.get("title"), str)
+                      and entry["title"].strip()), "") if isinstance(titles, list) else ""
+        if not title:
+            continue
+        descriptions = metadata.get("descriptions")
+        description = next((entry["description"] for entry in descriptions
+                            if isinstance(entry, dict) and entry.get("descriptionType") == "Abstract"
+                            and isinstance(entry.get("description"), str)), "") if isinstance(descriptions, list) else ""
+        parser = DescriptionText()
+        parser.feed(description)
+        parser.close()
+        excerpt = " ".join(" ".join(parser.parts).split())
+        if len(excerpt) > 650:
+            excerpt = excerpt[:647].rstrip() + "…"
+        page = "https://doi.org/" + quote(doi, safe="/")
+        item = make_candidate(f"datacite:{doi}", title, "DataCite", page, doi, excerpt,
+                              "DataCite abstract", page, filters, "No abstract was available in DataCite.")
+        rights = metadata.get("rightsList")
+        if isinstance(rights, list) and len(rights) == 1 and isinstance(rights[0], dict):
+            license_name = declared_license(rights[0].get("rightsIdentifier"))
+            if license_name:
+                observe(item, "license", license_name, "DataCite rights declaration",
+                        f"The DOI record declares {license_name}.", f"{DATACITE}/dois/" + quote(doi, safe="/"))
+        refresh_checks(item, filters)
+        candidates.append(item)
+    return candidates[:5], {**source, "status": "ok" if candidates else "empty", "found": len(candidates)}
+
+
+def dataset_result(source, candidates, limit):
+    return candidates[:limit], {**source, "status": "ok" if candidates else "empty",
+                                "found": len(candidates)}
+
+
+def description_excerpt(value):
+    if not isinstance(value, str):
+        return ""
+    parser = DescriptionText()
+    parser.feed(value)
+    parser.close()
+    text = " ".join(" ".join(parser.parts).split())
+    return text if len(text) <= 650 else text[:647].rstrip() + "…"
+
+
+def dataset_search_terms(brief):
+    filler = {"find", "looking", "search", "show", "please", "suitable", "used", "using", "help"}
+    return list(dict.fromkeys(word for word in tokens(brief) if word not in filler))[:6]
+
+
+def discover_europa(brief, filters, get=fetch):
+    source = {"name": "Data.europa.eu", "status": "unavailable", "found": 0}
+    if not brief:
+        return [], {**source, "status": "skipped"}
+    query = "soccer tracking" if tracking_brief(brief) else " ".join(dataset_search_terms(brief)) or brief
+    params = urlencode({"q": query, "rows": 5})
+    try:
+        rows = json.loads(get(f"{EUROPA}/api/hub/search/ckan/package_search?{params}"))["result"]["results"]
+        if not isinstance(rows, list):
+            return [], source
+    except (OSError, ValueError, TypeError, KeyError, RecursionError) as error:
+        return [], {**source, "status": failure_status(error)}
+    candidates = []
+    for row in rows[:5]:
+        identifier = row.get("id") if isinstance(row, dict) else None
+        if not isinstance(identifier, str) or not identifier.strip():
+            continue
+        translations = row.get("translation")
+        translated = {}
+        if isinstance(translations, dict):
+            translated = translations.get("en") or next(
+                (value for value in translations.values() if isinstance(value, dict) and value.get("title")), {}
+            )
+        if not isinstance(translated, dict):
+            translated = {}
+        title = row.get("title") or translated.get("title") or identifier
+        if not isinstance(title, str):
+            continue
+        url = f"{EUROPA}/data/datasets/{quote(identifier, safe='')}?locale=en"
+        doi = normalize_doi(row.get("doi"))
+        excerpt = description_excerpt(row.get("notes") or translated.get("notes"))
+        item = make_candidate(f"europa:{identifier}", title, source["name"], url, doi, excerpt,
+                              "European portal dataset description", url, filters,
+                              "The portal listing did not include a description.")
+        # A catalogue license URL may identify a known SPDX/Creative Commons license.
+        raw = row.get("license_id")
+        license_name = declared_license(raw)
+        if isinstance(raw, str):
+            match = re.fullmatch(r"https?://(?:www\.)?creativecommons\.org/licenses/([a-z-]+)/([0-9.]+)/?", raw)
+            if match:
+                license_name = declared_license(f"cc-{match[1]}-{match[2]}")
+        if license_name:
+            observe(item, "license", license_name, "European portal license declaration",
+                    f"The portal record declares {license_name}.", url)
+        refresh_checks(item, filters)
+        candidates.append(item)
+    return dataset_result(source, candidates, 5)
+
+
+def discover_kaggle(brief, filters, get=None):
+    source = {"name": "Kaggle", "status": "unavailable", "found": 0}
+    if not brief:
+        return [], {**source, "status": "skipped"}
+    token = os.getenv("KAGGLE_API_TOKEN", "").strip()
+    if get is None:
+        get = (lambda url: read_response(url, {"Authorization": f"Bearer {token}"})) if token else fetch
+    query = "soccer tracking" if tracking_brief(brief) else " ".join(dataset_search_terms(brief)) or brief
+    params = urlencode({"search": query, "page": 1})
+    try:
+        rows = json.loads(get(f"{KAGGLE}/api/v1/datasets/list?{params}"))
+        if not isinstance(rows, list):
+            return [], source
+    except (OSError, ValueError, RecursionError) as error:
+        return [], {**source, "status": failure_status(error)}
+    candidates = []
+    for row in rows[:5]:
+        slug = row.get("ref") if isinstance(row, dict) else None
+        if not isinstance(slug, str) or "/" not in slug or not REPO_ID.fullmatch(slug) or row.get("isPrivate"):
+            continue
+        url = f"{KAGGLE}/datasets/{slug}"
+        title = row.get("title") or row.get("titleNullable") or slug
+        if not isinstance(title, str):
+            continue
+        excerpt = description_excerpt(row.get("subtitle") or row.get("subtitleNullable"))
+        item = make_candidate(f"kaggle:{slug}", title.strip() or slug, "Kaggle", url, None, excerpt,
+                              "Kaggle dataset listing", url, filters, "No description excerpt was available.")
+        raw = row.get("licenseName") or row.get("licenseNameNullable")
+        license_name = declared_license(raw.lower().replace(" ", "-")) if isinstance(raw, str) else None
+        if license_name:
+            observe(item, "license", license_name, "Kaggle license declaration",
+                    f"The dataset listing declares {license_name}.", url)
+        refresh_checks(item, filters)
+        candidates.append(item)
+    return dataset_result(source, candidates, 5)
+
+
+def github_readme(row, get, filters):
+    slug = row["full_name"]
+    description = row.get("description") or ""
+    if re.search(r"/awesome[-_]|/awsome[-_]|\b(?:curated list|directory of datasets)\b",
+                 f"{slug} {description}", re.I):
+        return None
+    url = f"https://github.com/{slug}"
+    try:
+        document = json.loads(get(f"{GITHUB}/repos/{slug}/readme"))
+        if document.get("encoding") != "base64":
+            return None
+        readme = b64decode(document["content"]).decode("utf-8")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return None
+    # A repo found by keyword alone may only contain code or link to someone else's data.
+    data_evidence = re.compile(
+        r"\b(?:dataset contents|data files|sample data|broadcast tracking data|"
+        r"download the (?:data|dataset)|matches (?:available|included)|this repository contains (?:the |sample )?data)\b"
+        r"|\([^\s)]+\.(?:csv|parquet|geojson|jsonl|zip)\)", re.I,
+    )
+    match = data_evidence.search(readme)
+    if not match:
+        return None
+    start = readme.rfind("\n", 0, match.start()) + 1
+    excerpt = card_excerpt(readme[start:start + 1600])
+    return make_candidate(f"github:{slug.casefold()}", slug, "GitHub", url, None, excerpt,
+                          "Repository README", f"{url}#readme", filters,
+                          "The repository README describes dataset files.")
+
+
+def discover_github(brief, filters, get=fetch):
+    source = {"name": "GitHub", "status": "unavailable", "found": 0}
+    terms = dataset_search_terms(brief)
+    if not terms:
+        return [], {**source, "status": "empty" if brief else "skipped"}
+    tracking = tracking_brief(brief)
+    queries = (["topic:soccer topic:sportsanalytics", "soccer tracking opendata in:readme"] if tracking
+               else [" ".join(terms[:4]) + " dataset in:name,description,readme"])
+    repos = {}
+    partial = False
+    for query in queries:
+        params = urlencode({"q": query, "per_page": 10})
+        try:
+            rows = json.loads(get(f"{GITHUB}/search/repositories?{params}"))["items"]
+            if not isinstance(rows, list):
+                raise ValueError("Invalid GitHub search response.")
+        except (OSError, ValueError, TypeError, KeyError, RecursionError) as error:
+            if repos:
+                partial = True
+                break
+            return [], {**source, "status": failure_status(error)}
+        for row in rows[:10]:
+            slug = row.get("full_name") if isinstance(row, dict) else None
+            if isinstance(slug, str) and "/" in slug and REPO_ID.fullmatch(slug) and row.get("private") is False:
+                repos.setdefault(slug.casefold(), row)
+    if not repos:
+        return dataset_result(source, [], 4)
+    ranked = sorted(repos.values(), key=lambda row: not bool(re.search(
+        r"open.?data|sample.?data|dataset", row["full_name"], re.I,
+    )))[:6]
+    with ThreadPoolExecutor(max_workers=len(ranked)) as pool:
+        candidates = [entry for entry in pool.map(lambda row: github_readme(row, get, filters), ranked) if entry]
+    results, status = dataset_result(source, candidates, 4)
+    if partial:
+        status["status"] = "partial"
+    return results, status
+
+
+def discover_bigquery(brief, filters, get=None):
+    source = {"name": "BigQuery", "status": "unavailable", "found": 0}
+    terms = set(dataset_search_terms(brief))
+    if not terms:
+        return [], {**source, "status": "empty" if brief else "skipped"}
+    if tracking_brief(brief):
+        terms.update(("soccer", "football", "tracking"))
+    if get is None:
+        token = os.getenv("BIGQUERY_ACCESS_TOKEN", "").strip()
+        if not token:
+            return [], {**source, "status": "auth_required"}
+        headers = {"Authorization": f"Bearer {token}"}
+        quota_project = os.getenv("BIGQUERY_QUOTA_PROJECT", "").strip()
+        if quota_project:
+            headers["x-goog-user-project"] = quota_project
+        get = lambda url: read_response(url, headers)
+    matches = []
+    page_token = None
+    partial = False
+    for _ in range(2):
+        params = {"maxResults": 500, "fields": "datasets(datasetReference,friendlyName),nextPageToken"}
+        if page_token:
+            params["pageToken"] = page_token
+        try:
+            body = json.loads(get(f"{BIGQUERY_DATASETS}?{urlencode(params)}"))
+            rows = body.get("datasets", [])
+            if not isinstance(rows, list):
+                raise ValueError("Invalid BigQuery catalog response.")
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError) as error:
+            if not matches:
+                return [], {**source, "status": failure_status(error)}
+            partial = True
+            break
+        for row in rows:
+            ref = row.get("datasetReference") if isinstance(row, dict) else None
+            dataset = ref.get("datasetId") if isinstance(ref, dict) else None
+            if not isinstance(dataset, str) or not re.fullmatch(r"[A-Za-z0-9_]+", dataset):
+                continue
+            title = row.get("friendlyName")
+            title = title if isinstance(title, str) and title.strip() else dataset
+            overlap = len(terms.intersection(tokens(f"{dataset} {title}")))
+            if overlap:
+                matches.append((-overlap, dataset, title))
+        page_token = body.get("nextPageToken")
+        if not page_token:
+            break
+    candidates = []
+    for _, dataset, title in sorted(matches)[:5]:
+        params = urlencode({"project": BIGQUERY_PROJECT, "p": BIGQUERY_PROJECT, "d": dataset, "page": "dataset"})
+        url = f"https://console.cloud.google.com/bigquery?{params}"
+        excerpt = f"BigQuery lists this dataset as {BIGQUERY_PROJECT}.{dataset}. Open it in BigQuery to inspect tables and access requirements."
+        candidates.append(make_candidate(f"bigquery:{BIGQUERY_PROJECT}.{dataset}", title, "BigQuery", url,
+                                         None, excerpt, "BigQuery public project listing", url, filters, ""))
+    results, status = dataset_result(source, candidates, 5)
+    if partial:
+        status["status"] = "partial"
+    elif page_token:
+        status["status"] = "limited"
+    return results, status
+
+
 def merge_duplicates(candidates, filters=None):
     unique = {}
     for candidate in candidates:
@@ -363,9 +713,12 @@ def search_online(brief, filters):
         rows, status = provider(brief, filters)
         return rows, {**status, "elapsed_ms": round((monotonic() - start) * 1000)}
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        (hub_rows, hub), (zenodo_rows, zenodo) = pool.map(run, (discover, discover_zenodo))
-    return merge_duplicates(hub_rows + zenodo_rows, filters), [hub, zenodo]
+    providers = (discover, discover_zenodo, discover_datacite, discover_europa,
+                 discover_kaggle, discover_github, discover_bigquery)
+    with ThreadPoolExecutor(max_workers=len(providers)) as pool:
+        outcomes = list(pool.map(run, providers))
+    candidates = [item for rows, _ in outcomes for item in rows]
+    return merge_duplicates(candidates, filters), [status for _, status in outcomes]
 
 
 def rank_shortlist(candidates, brief=""):

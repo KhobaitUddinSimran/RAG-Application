@@ -1,13 +1,82 @@
+from base64 import b64encode
+from contextlib import ExitStack
 import json
 from threading import Barrier
 import unittest
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from discovery import discover, discover_zenodo, merge_duplicates, rank_shortlist, search_online
+from discovery import (discover, discover_bigquery, discover_datacite, discover_europa,
+                       discover_github, discover_kaggle, discover_zenodo, merge_duplicates,
+                       rank_shortlist, search_online)
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_europa_preserves_translated_metadata_and_license(self):
+        rows = [{"id": "air-quality", "translation": {"en": {"title": "Air quality", "notes": "<p>Daily readings.</p>"}},
+                 "license_id": "https://creativecommons.org/licenses/by/4.0/"}]
+        item = discover_europa("air quality", {"license": "CC BY 4.0"},
+                               Mock(return_value=json.dumps({"result": {"results": rows}})))[0][0]
+        self.assertEqual((item["name"], item["summary"], item["fit"]), ("Air quality", "Daily readings.", "match"))
+        self.assertIsNone(item["access"])
+
+    def test_kaggle_does_not_treat_listed_dataset_as_public_download(self):
+        rows = [{"ref": "publisher/weather", "titleNullable": "Weather", "licenseName": "CC0 1.0"}]
+        item = discover_kaggle("weather", {"access": "Public download"},
+                               Mock(return_value=json.dumps(rows)))[0][0]
+        self.assertEqual((item["license"], item["fit"]), ("CC0 1.0", "unknown"))
+
+    def test_github_requires_dataset_evidence_in_the_readme(self):
+        def transport(url):
+            if "/search/" in url:
+                return json.dumps({"items": [{"full_name": f"owner/{repo}", "private": False}
+                                              for repo in ("open-data", "tools")]})
+            content = "This repository contains sample data." if "/open-data/" in url else "Command-line tools."
+            return json.dumps({"encoding": "base64", "content": b64encode(content.encode()).decode()})
+        items, source = discover_github("water", {}, transport)
+        self.assertEqual([item["id"] for item in items], ["github:owner/open-data"])
+        self.assertEqual(items[0]["evidence"]["overview"]["url"], "https://github.com/owner/open-data#readme")
+        self.assertEqual(source["status"], "ok")
+
+    def test_bigquery_lists_metadata_without_running_queries(self):
+        fixture = {"datasets": [{"datasetReference": {"datasetId": value}}
+                                for value in ("noaa_weather", "chicago_taxi_trips")]}
+        get = Mock(return_value=json.dumps(fixture))
+        items, source = discover_bigquery("weather", {}, get)
+        self.assertEqual([item["id"] for item in items], ["bigquery:bigquery-public-data.noaa_weather"])
+        self.assertIn("/projects/bigquery-public-data/datasets?", get.call_args.args[0])
+        self.assertEqual(source["status"], "ok")
+        with patch.dict("discovery.os.environ", {"BIGQUERY_ACCESS_TOKEN": ""}):
+            self.assertEqual(discover_bigquery("weather", {})[1]["status"], "auth_required")
+
+    def test_football_off_ball_brief_falls_back_to_tracking(self):
+        def fetch_fixture(url):
+            if "search=Football+" in url:
+                return "[]"
+            if "search=soccertrack" in url:
+                return '[{"id":"author/soccertrack"}]'
+            if "search=soccer" in url:
+                return '[{"id":"author/soccer-video"}]'
+            return "{}" if "/api/" in url else "Player tracking dataset."
+        results, source = discover("Football off the ball Movement", {}, fetch_fixture)
+        self.assertEqual([item["id"] for item in results],
+                         ["huggingface:author/soccertrack", "huggingface:author/soccer-video"])
+        self.assertEqual(source["cards_read"], 2)
+
+    def test_datacite_preserves_doi_and_leaves_access_unverified(self):
+        attrs = {"doi": "10.1234/Football", "types": {"resourceTypeGeneral": "Dataset"},
+                 "titles": [{"title": "Football tracking"}],
+                 "descriptions": [{"descriptionType": "Abstract", "description": "<p>Player positions.</p>"}]}
+        get = Mock(return_value=json.dumps({"data": [{"attributes": attrs}]}))
+        results, source = discover_datacite("Football off-ball movement", {"access": "Public download"}, get)
+        self.assertIn("resource-type-id=dataset", get.call_args.args[0])
+        self.assertIn("player+tracking", get.call_args.args[0])
+        self.assertEqual(source["status"], "ok")
+        item = results[0]
+        self.assertEqual(item["url"], "https://doi.org/10.1234/football")
+        self.assertEqual(item["summary"], "Player positions.")
+        self.assertEqual(item["fit"], "unknown")
+
     def test_exact_repository_lookup_reuses_metadata_and_pins_card(self):
         sha = "b" * 40
         get = Mock(side_effect=[
@@ -140,7 +209,14 @@ class DiscoveryTests(unittest.TestCase):
             both_started.wait()
             return discover_zenodo(brief, filters, Mock(side_effect=TimeoutError()))
 
-        with patch("discovery.discover", hub), patch("discovery.discover_zenodo", zenodo):
+        with ExitStack() as mocked:
+            mocked.enter_context(patch("discovery.discover", hub))
+            mocked.enter_context(patch("discovery.discover_zenodo", zenodo))
+            for adapter, name in (("datacite", "DataCite"), ("europa", "Data.europa.eu"), ("kaggle", "Kaggle"),
+                                  ("github", "GitHub"), ("bigquery", "BigQuery")):
+                mocked.enter_context(patch(f"discovery.discover_{adapter}", return_value=(
+                    [], {"name": name, "status": "empty", "found": 0},
+                )))
             results, sources = search_online("example", {})
         self.assertEqual([item["id"] for item in results], ["huggingface:publisher/example"])
-        self.assertEqual([source["status"] for source in sources], ["ok", "timeout"])
+        self.assertEqual([source["status"] for source in sources], ["ok", "timeout"] + ["empty"] * 5)

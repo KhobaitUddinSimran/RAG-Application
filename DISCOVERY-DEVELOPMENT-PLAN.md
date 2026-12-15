@@ -98,11 +98,15 @@ In the first development session, implement the single Hugging Face vertical sli
 
 **Search online** queries Hugging Face and Zenodo concurrently, shows independent outcomes, and merges candidates with matching version DOIs. A bounded in-memory cache reuses successful responses within each 60-second cache window. Results check supported publisher declarations for license, access, and Hugging Face split counts and supported tasks. The interface links evidence per requirement and flags missing or conflicting facts.
 
-Optional AI review now uses `gemini-3.8-flash`. Users can suggest and edit requirements, and the app selects evidence for each edited requirement before validating the model's citations. Automated tests cover the Gemini request and response contract and provider failure. The live Gemini smoke run remains pending until a `GEMINI_API_KEY` is available.
+Optional AI review uses Gemini. Users can suggest and edit requirements, and the app selects evidence for each edited requirement before validating the model's citations. Automated tests cover the Gemini request and response contract and provider failure. On December 16, 2026, a live `gemini-3.5-flash-lite` check extracted an SMS spam requirement and cited the catalog overview in its review. The configured default, `gemini-3.8-flash`, returned an availability error during the check.
 
 The [evaluation baseline](evaluation/README.md) is reproducible from two saved provider captures. It covers 20 queries and records 52 deterministic requirement judgments. The first run compared three rankings and found weak topical placement on the GLUE query and intermittent Zenodo timeouts. Zenodo relevance labels and an independent citation audit remain open.
 
-Online search now prioritizes exact IDs and topical matches within the shortlist and looks up explicit Hugging Face repository IDs directly. The replay records the old and new rankings. Results support side-by-side comparison of up to three datasets and JSON export with query settings, source coverage, and evidence links. Release automation, a demo, and live Gemini verification remain open.
+Online search now prioritizes exact IDs and topical matches within the shortlist and looks up explicit Hugging Face repository IDs directly. The replay records the old and new rankings. Results support side-by-side comparison of up to three datasets and JSON export with query settings, source coverage, and evidence links. Release automation, a demo, and a broader Gemini citation audit remain open.
+
+Online discovery now includes DataCite dataset DOI records and broader Hugging Face query variants. A football off-ball movement brief can search for soccer tracking and player-position data. The existing frozen benchmark predates this provider expansion. Evaluate its incremental relevance on a new labeled capture.
+
+Discovery now also searches Data.europa.eu, Kaggle, GitHub, and the BigQuery public datasets project. GitHub checks repository READMEs for dataset evidence. BigQuery requires an OAuth token and reads dataset listings without running SQL. The app reports credential and provider failures independently. General public-web search remains a separate milestone.
 
 ## 7. Evaluation and release gates
 
