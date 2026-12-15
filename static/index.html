@@ -6,6 +6,7 @@
   <meta name="description" content="Find datasets for your research and verify each match against the source.">
   <title>Dataset Scout</title>
   <link rel="stylesheet" href="/styles.css">
+  <script src="/quality.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -57,6 +58,10 @@
             <label><input name="search_online" type="checkbox"> Search online</label>
             <span>Searches public dataset catalogs and GitHub using your brief</span>
           </div>
+          <details id="source-picker" hidden>
+            <summary>Online sources</summary>
+            <div id="online-sources" class="source-options"></div>
+          </details>
           <div class="ai-setting">
             <label><input name="use_ai" type="checkbox" disabled> AI review of brief</label>
             <span id="ai-status">Checking availability…</span>
@@ -69,6 +74,7 @@
             <p id="suggestion-status" class="metadata" role="status"></p>
           </div>
           <button class="primary" id="submit" type="submit">Find datasets <span aria-hidden="true">→</span></button>
+          <button class="text-button" id="cancel-search" type="button" hidden>Cancel search</button>
         </form>
       </section>
       <section class="results" aria-labelledby="result-heading">
@@ -76,9 +82,10 @@
         <p id="announcement" role="status" class="sr-only"></p>
         <p id="coverage" class="metadata" hidden></p>
         <p id="notice" class="notice" hidden></p>
+        <section id="recommendation" class="recommendation" aria-label="Dataset recommendation" hidden></section>
         <div id="result-actions" class="result-actions" hidden>
           <p id="comparison-status" class="metadata" role="status"></p>
-          <button id="export-results" class="text-button" type="button">Export results as JSON</button>
+          <button id="export-results" class="text-button" type="button">Export all results as JSON</button>
         </div>
         <div id="comparison" class="comparison" hidden></div>
         <div id="results">
@@ -88,10 +95,22 @@
             <p>Enter a brief or try an example to see dataset candidates and their evidence.</p>
           </div>
         </div>
+        <button id="load-more" class="text-button" type="button" hidden>Load more results</button>
       </section>
     </div>
     <footer><span>Dataset Scout</span><span id="catalog-count"></span></footer>
   </main>
+  <dialog id="sample-quality" aria-labelledby="quality-title">
+    <div class="dialog-heading">
+      <h2 id="quality-title">CSV sample quality</h2>
+      <form method="dialog"><button type="submit" class="text-button">Close</button></form>
+    </div>
+    <p id="quality-dataset" class="metadata"></p>
+    <p class="metadata">Choose a CSV for this dataset. The file stays in this browser. Use a header row and a file up to 2 MiB.</p>
+    <label class="quality-picker">CSV sample <input id="quality-file" type="file" accept=".csv,text/csv"></label>
+    <p id="quality-status" class="metadata" role="status">Not assessed</p>
+    <div id="quality-report"></div>
+  </dialog>
   <dialog id="catalog">
     <div class="dialog-heading"><h2>Dataset catalog</h2><form method="dialog"><button type="submit" class="text-button">Close</button></form></div>
     <div id="catalog-items"></div>

@@ -66,8 +66,19 @@ legend { padding: 0; font-size: 15px; font-weight: 750; margin-bottom: 10px; }
 #result-count { color: var(--muted); font-size: 14px; }
 .result-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; margin: 10px 0; }
 .result-actions p { margin: 0; }
+.recommendation { border: 1px solid #d5e1f7; background: #f5f8ff; border-radius: 12px; margin: 10px 0 14px; padding: 14px; }
+.recommendation h3, .recommendation h4 { margin: 0; }
+.recommendation h4 { margin-top: 11px; font-size: 14px; }
+.recommendation > p { font-size: 13px; margin: 6px 0 0; }
+.recommendation .evidence-list li { background: white; }
+.source-options { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; font-size: 13px; }
+.source-options label { display: inline-flex; align-items: center; gap: 5px; }
+.source-options input { accent-color: var(--blue); }
 .compare-choice { display: inline-flex; gap: 7px; align-items: center; font-size: 13px; margin-top: 12px; }
 .compare-choice input { accent-color: var(--blue); }
+.card-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 15px; }
+.quality-picker { display: grid; gap: 5px; font-size: 14px; margin-top: 12px; }
+.quality-picker input { max-width: 100%; }
 .comparison { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: white; margin-bottom: 14px; }
 .comparison table { border-collapse: collapse; width: 100%; font-size: 13px; }
 .comparison caption { text-align: left; padding: 12px; font-size: 15px; font-weight: 700; }

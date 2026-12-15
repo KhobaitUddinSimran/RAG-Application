@@ -1,9 +1,10 @@
 """Bounded public dataset discovery across research and data repositories."""
 from base64 import b64decode
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from functools import lru_cache
 from html.parser import HTMLParser
 import json
+import logging
 import os
 import re
 from time import monotonic
@@ -707,18 +708,35 @@ def merge_duplicates(candidates, filters=None):
     return list(unique.values())
 
 
-def search_online(brief, filters):
-    def run(provider):
+def online_providers():
+    return {
+        "Hugging Face": discover, "Zenodo": discover_zenodo, "DataCite": discover_datacite,
+        "Data.europa.eu": discover_europa, "Kaggle": discover_kaggle,
+        "GitHub": discover_github, "BigQuery": discover_bigquery,
+    }
+
+
+def provider_results(brief, filters, providers):
+    def run(name, provider):
         start = monotonic()
-        rows, status = provider(brief, filters)
+        try:
+            rows, status = provider(brief, filters)
+        except Exception:
+            logging.exception("Discovery provider failed: %s", name)
+            rows, status = [], {"name": name, "found": 0, "status": "unavailable"}
         return rows, {**status, "elapsed_ms": round((monotonic() - start) * 1000)}
 
-    providers = (discover, discover_zenodo, discover_datacite, discover_europa,
-                 discover_kaggle, discover_github, discover_bigquery)
     with ThreadPoolExecutor(max_workers=len(providers)) as pool:
-        outcomes = list(pool.map(run, providers))
-    candidates = [item for rows, _ in outcomes for item in rows]
-    return merge_duplicates(candidates, filters), [status for _, status in outcomes]
+        futures = {pool.submit(run, name, provider): name for name, provider in providers.items()}
+        for future in as_completed(futures):
+            yield futures[future], future.result()
+
+
+def search_online(brief, filters, providers=None):
+    providers = online_providers() if providers is None else providers
+    outcomes = dict(provider_results(brief, filters, providers))
+    candidates = [item for name in providers for item in outcomes[name][0]]
+    return merge_duplicates(candidates, filters), [outcomes[name][1] for name in providers]
 
 
 def rank_shortlist(candidates, brief=""):

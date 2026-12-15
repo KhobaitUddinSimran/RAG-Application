@@ -16,13 +16,19 @@ Open [Dataset Scout](http://127.0.0.1:8000). Try **Clothing images**, **SMS spam
 
 Enter a dataset topic such as `air quality` or `Football off the ball Movement`, enable **Search online**, and select **Find datasets**. Dataset Scout searches the local catalog plus [Hugging Face](https://huggingface.co/docs/hub/api), [Zenodo](https://developers.zenodo.org/#records), [DataCite](https://support.datacite.org/docs/rest-api), [Data.europa.eu](https://data.europa.eu/api/hub/search/), [Kaggle](https://www.kaggle.com/docs/api), [GitHub](https://docs.github.com/en/rest/search/search#search-repositories), and the [BigQuery public datasets project](https://docs.cloud.google.com/bigquery/public-data). Each provider reports its own status. The shortlist is bounded per source, and results with the same explicit DOI share one card. GitHub candidates require dataset evidence in the repository README. Do not infer a dataset license from the repository's software license.
 
+Open **Online sources** to choose providers. Preliminary candidates appear as individual sources finish. Once the final ranking is ready, **Load more results** reveals the next eight candidates from the same deduplicated shortlist. **Cancel search** stops receiving updates. A provider request already in flight can continue until it returns or times out.
+
 BigQuery uses the public project's dataset listing API and links to the console. It reads metadata and does not run SQL or export data. To enable it, set `BIGQUERY_ACCESS_TOKEN` to a Google Cloud OAuth access token with BigQuery or Cloud Platform scope before starting the app. If Google requires a quota project, set `BIGQUERY_QUOTA_PROJECT` to your project ID. Refresh the token when it expires. Kaggle tries public listing and supports a server-side `KAGGLE_API_TOKEN` when authentication is needed. Keep those values in your local Git-ignored `.env`.
 
 Filter checks link to available source declarations. Hugging Face count checks use documented splits for a single configuration. Use **Example count scope** to choose total, training, validation, or test examples. Zenodo checks supported record licenses and explicit access metadata. DataCite, Data.europa.eu, and Kaggle report supported license declarations when available. Public listings leave file access unverified unless the source explicitly provides suitable evidence. Missing facts, ambiguous counts, and disagreements between merged records stay unverified.
 
 Enter an exact Hugging Face identifier such as `rajpurkar/squad` to look up that repository directly. For online searches, exact and topic matches rank ahead of results found by filter compatibility alone.
 
-Select **Compare** on up to three results to see their metadata and filter evidence side by side. The JSON export includes the submitted query, source status, and evidence for your selected results. With no selection, it exports all displayed results.
+Select **Compare** on up to three results to see their metadata and filter evidence side by side. The JSON export includes the submitted query, source status, and evidence for your selected results. With no selection, it exports the full ranked shortlist, including results you have yet to reveal.
+
+The recommendation shows why a candidate fits, links the evidence, and shows a close alternative when one is available. If a required condition fails or cannot be verified, the app can show **No verified match** and explain the closest candidate's blocker. Recommendations are based on the requirements you entered and the available evidence.
+
+Choose **Check CSV sample** on any result to inspect a local UTF-8 CSV with a header row. The browser checks up to 5,000 data rows in files up to 2 MiB for blank cells, duplicate rows, inconsistent column counts, and header problems. It shows the scope and a preparation checklist when it finds issues. Your CSV stays in the browser. The report applies to the file you selected and is not a quality claim about the whole published dataset.
 
 ### Enable the LLM
 

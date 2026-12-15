@@ -1,0 +1,53 @@
+from contextlib import closing
+from threading import Event
+import unittest
+
+from app import progressive_search
+from discovery import make_candidate
+
+
+def candidate(identifier, provider, doi=None):
+    url = f"https://example.com/{identifier}"
+    return make_candidate(identifier, identifier, provider, url, doi, f"Evidence from {provider}.",
+                          "Dataset documentation", url, {}, "")
+
+
+class ProgressiveSearchTests(unittest.TestCase):
+    def test_fast_results_arrive_before_slow_provider_and_final_rank_is_stable(self):
+        release = Event()
+
+        def slow(brief, filters):
+            release.wait(timeout=3)
+            return [candidate("first", "Slow")], {"name": "Slow", "status": "ok", "found": 1}
+
+        def fast(brief, filters):
+            return [candidate("second", "Fast")], {"name": "Fast", "status": "ok", "found": 1}
+
+        with closing(progressive_search("unrelated topic", {}, False, [], {"Slow": slow, "Fast": fast})) as updates:
+            try:
+                self.assertEqual([s["status"] for s in next(updates)["sources"]], ["ok", "searching", "searching"])
+                preview = next(updates)
+                self.assertEqual([item["id"] for item in preview["results"]], ["second"])
+                self.assertEqual(preview["sources"][1]["status"], "searching")
+            finally:
+                release.set()
+            final = list(updates)[-1]
+        self.assertEqual(final["stage"], "complete")
+        self.assertEqual([item["id"] for item in final["results"]], ["first", "second"])
+
+    def test_final_snapshot_merges_evidence_and_preserves_provider_failure_status(self):
+        def provider(name, identifier, status):
+            return lambda brief, filters: (
+                [candidate(identifier, name, "10.1234/example")] if identifier else [],
+                {"name": name, "status": status, "found": int(bool(identifier))},
+            )
+
+        providers = {"First": provider("First", "record", "ok"),
+                     "Second": provider("Second", "mirror", "ok"),
+                     "Third": provider("Third", None, "timeout")}
+        final = list(progressive_search("unrelated topic", {}, False, [], providers))[-1]
+        self.assertEqual(len(final["results"]), 1)
+        item = final["results"][0]
+        self.assertEqual([source["id"] for source in item["repositories"]], ["record", "mirror"])
+        self.assertEqual(set(item["evidence"]), {"overview", "alternate"})
+        self.assertEqual(final["sources"][-1]["status"], "timeout")

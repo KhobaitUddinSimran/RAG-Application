@@ -5,8 +5,13 @@ const results = document.querySelector("#results");
 const count = document.querySelector("#result-count");
 const announcement = document.querySelector("#announcement");
 const notice = document.querySelector("#notice");
+const recommendation = document.querySelector("#recommendation");
 const coverage = document.querySelector("#coverage");
 const submit = document.querySelector("#submit");
+const cancelButton = document.querySelector("#cancel-search");
+const loadMoreButton = document.querySelector("#load-more");
+const sourcePicker = document.querySelector("#source-picker");
+const onlineSources = document.querySelector("#online-sources");
 const catalog = document.querySelector("#catalog");
 const aiStatus = document.querySelector("#ai-status");
 const fields = ["modality", "task", "license", "access"];
@@ -15,7 +20,13 @@ const comparison = document.querySelector("#comparison");
 const comparisonStatus = document.querySelector("#comparison-status");
 const exportButton = document.querySelector("#export-results");
 const selected = new Map();
+const qualityDialog = document.querySelector("#sample-quality");
+const qualityFile = document.querySelector("#quality-file");
+const qualityStatus = document.querySelector("#quality-status");
+const qualityReport = document.querySelector("#quality-report");
+let currentQualityRead;
 let completedSearch;
+const PAGE_SIZE = 8;
 
 const examples = {
   vision: {
@@ -81,7 +92,7 @@ function filterOnly(item, hasBrief) {
   return hasBrief && !item.repositories && item.keyword_hits.length === 0;
 }
 
-function datasetCard(item, hasBrief) {
+function datasetCard(item, hasBrief, provisional = false) {
   const card = element("article", "", "card");
   const head = element("div", "", "card-head");
   const titleGroup = element("div");
@@ -132,6 +143,7 @@ function datasetCard(item, hasBrief) {
     addEvidence(sources.list, null, evidence.title, evidence.text, [evidence]);
   }
   if (sources.list.childElementCount) card.append(sources.section);
+  if (provisional) return card;
   const label = element("label", "", "compare-choice");
   const checkbox = element("input");
   checkbox.type = "checkbox";
@@ -143,14 +155,91 @@ function datasetCard(item, hasBrief) {
     renderComparison();
   });
   label.append(checkbox, "Compare");
-  card.append(label);
+  const actions = element("div", "", "card-actions");
+  const inspect = element("button", "Check CSV sample", "text-button");
+  inspect.type = "button";
+  inspect.addEventListener("click", () => {
+    currentQualityRead = null;
+    document.querySelector("#quality-dataset").textContent = item.name;
+    qualityFile.value = "";
+    qualityStatus.textContent = "Not assessed";
+    qualityReport.replaceChildren();
+    qualityDialog.showModal();
+  });
+  actions.append(label, inspect);
+  card.append(actions);
   return card;
+}
+
+qualityDialog.addEventListener("close", () => { currentQualityRead = null; });
+qualityFile.addEventListener("change", async () => {
+  const file = qualityFile.files[0];
+  const read = {};
+  currentQualityRead = read;
+  qualityReport.replaceChildren();
+  qualityStatus.textContent = file ? "Reading sample…" : "Not assessed";
+  if (!file) return;
+  if (file.size > MAX_SAMPLE_BYTES) {
+    qualityStatus.textContent = "Not assessed. Choose a file up to 2 MiB.";
+    return;
+  }
+  try {
+    const data = await file.arrayBuffer();
+    if (currentQualityRead !== read || !qualityDialog.open) return;
+    const report = profileCsv(new TextDecoder("utf-8", { fatal: true }).decode(data));
+    showCsvReport(report);
+  } catch (error) {
+    if (currentQualityRead === read && qualityDialog.open) {
+      qualityStatus.textContent = error instanceof TypeError ? "Not assessed. Choose a UTF-8 CSV." :
+        "Not assessed. " + error.message;
+    }
+  }
+});
+
+function showCsvReport(report) {
+  qualityStatus.textContent = report.hasIssues ? "Issues found in this sample" : "No issues found in this sample";
+  const summary = element("p", report.inspectedRows.toLocaleString() + " rows inspected · " +
+    report.validRows.toLocaleString() + " rows with the expected column count" +
+    (report.capped ? " · capped at " + SAMPLE_ROWS.toLocaleString() + " rows" : ""), "metadata");
+  const checks = element("ul", "", "evidence-list");
+  const metrics = [
+    ["Rows with the wrong column count", report.wrongWidth, report.inspectedRows],
+    ["Exact duplicate rows beyond the first copy", report.duplicates, report.validRows],
+    ["Blank cells in correctly shaped rows", report.blankCells, report.validRows * report.columns.length],
+  ];
+  for (const [label, value, denominator] of metrics) {
+    addEvidence(checks, null, label, value.toLocaleString() + " of " + denominator.toLocaleString(), []);
+  }
+  if (report.missingHeaders || report.duplicateHeaders) {
+    addEvidence(checks, null, "Header names", report.missingHeaders + " blank · " +
+      report.duplicateHeaders + " repeated", []);
+  }
+  qualityReport.append(summary, checks);
+  const blankColumns = report.columns.filter(column => column.blanks);
+  if (blankColumns.length) {
+    const columns = evidenceList("Columns with blank values");
+    for (const column of blankColumns) {
+      addEvidence(columns.list, null, column.name, column.blanks.toLocaleString() + " of " +
+        report.validRows.toLocaleString() + " correctly shaped rows blank", []);
+    }
+    qualityReport.append(columns.section);
+  }
+  const next = [];
+  if (report.wrongWidth) next.push("Inspect rows with missing or extra columns.");
+  if (report.duplicates) next.push("Check whether repeated rows are expected.");
+  if (report.blankCells) next.push("Decide how to handle missing values in the affected columns.");
+  if (report.missingHeaders || report.duplicateHeaders) next.push("Check or rename incomplete or repeated headers.");
+  if (next.length) {
+    const steps = element("ul");
+    steps.append(...next.map(step => element("li", step)));
+    qualityReport.append(element("h3", "Preparation checklist"), steps);
+  }
 }
 
 function renderComparison() {
   const items = [...selected.values()];
   comparisonStatus.textContent = items.length + " of 3 datasets selected for comparison";
-  exportButton.textContent = items.length ? "Export selected as JSON" : "Export results as JSON";
+  exportButton.textContent = items.length ? "Export selected as JSON" : "Export all results as JSON";
   results.querySelectorAll("[data-candidate-id]").forEach(checkbox => {
     checkbox.disabled = items.length >= 3 && !checkbox.checked;
   });
@@ -213,16 +302,68 @@ function clearComparison() {
   selected.clear();
   completedSearch = null;
   resultActions.hidden = true;
+  loadMoreButton.hidden = true;
   comparison.hidden = true;
   comparison.replaceChildren();
+  renderRecommendation(null);
 }
+
+function renderRecommendation(data) {
+  recommendation.replaceChildren();
+  recommendation.hidden = !data;
+  if (!data) return;
+  const headings = {
+    top_choice: "Top choice for your requirements", most_relevant: "Most relevant result",
+    no_verified_match: "No verified match",
+  };
+  recommendation.append(element("h3", headings[data.status]));
+  if (!data.choice) {
+    recommendation.append(element("p", data.alternative
+      ? "The closest candidate has a requirement that failed or could not be verified."
+      : "There was not enough evidence to recommend a relevant dataset."));
+  }
+  for (const [heading, candidate] of [["Why this dataset?", data.choice],
+    [data.choice ? "Alternative" : "Closest candidate", data.alternative]]) {
+    if (!candidate) continue;
+    const title = element("h4", heading + " · ");
+    title.append(sourceLink(candidate.name, candidate.url));
+    const reasons = element("ul", "", "evidence-list");
+    for (const reason of candidate.reasons) {
+      addEvidence(reasons, null, reason.text, null, reason.sources);
+    }
+    addEvidence(reasons, null, "What to check", candidate.trade_off.text, candidate.trade_off.sources);
+    recommendation.append(title, reasons);
+  }
+}
+
+function showNextPage() {
+  const { results: candidates, query } = completedSearch;
+  const start = results.childElementCount;
+  const page = candidates.slice(start, start + PAGE_SIZE);
+  const hasBrief = Boolean(query.brief.trim());
+  results.append(...page.map(item => datasetCard(item, hasBrief)));
+  const shown = start + page.length;
+  loadMoreButton.hidden = shown >= candidates.length;
+  count.textContent = shown < candidates.length ? shown + " of " + candidates.length + " candidates"
+    : candidates.length + (candidates.length === 1 ? " candidate" : " candidates");
+  const message = shown + " of " + candidates.length + " candidates shown.";
+  announcement.textContent = message;
+  renderComparison();
+}
+
+loadMoreButton.addEventListener("click", () => {
+  if (!completedSearch) return;
+  const offset = results.childElementCount;
+  showNextPage();
+  results.children[offset]?.querySelector("h3 a")?.focus();
+});
 
 exportButton.addEventListener("click", () => {
   if (!completedSearch) return;
   const candidates = selected.size ? [...selected.values()] : completedSearch.results;
-  const { query, sources, warning } = completedSearch;
+  const { query, sources, warning, recommendation } = completedSearch;
   const data = {
-    query, sources, warning,
+    query, sources, warning, recommendation,
     datasets: candidates.map(({ observations, ...dataset }) => dataset),
   };
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], {
@@ -245,6 +386,7 @@ function showCoverage(sources = []) {
     ok: "searched", empty: "no results", unavailable: "unavailable",
     rate_limited: "rate limited", skipped: "add a brief to search", partial: "partial results",
     timeout: "timed out", auth_required: "credentials needed", limited: "search limit reached",
+    searching: "searching",
   };
   coverage.textContent = sources.map(source => {
     const found = source.found > 0 ? " (" + source.found + " found)" : "";
@@ -268,8 +410,58 @@ const requirementEditor = document.querySelector("#ai-requirements");
 const suggestButton = document.querySelector("#suggest-requirements");
 const suggestionStatus = document.querySelector("#suggestion-status");
 
+async function readSearchUpdates(response, onPreview) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error("The search ended before results were finalized.");
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line) continue;
+        const update = JSON.parse(line);
+        if (update.stage === "complete") return update;
+        onPreview(update);
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
+function showSearchPreview(update, hasBrief) {
+  showCoverage(update.sources);
+  const pending = update.sources.filter(source => source.status === "searching").length;
+  const label = update.stage === "reviewing" ? "Reviewing results with AI…" :
+    pending ? pending + (pending === 1 ? " source still searching…" : " sources still searching…") : "Finalizing results…";
+  count.textContent = label;
+  announcement.textContent = label;
+  const preview = update.results.slice(0, PAGE_SIZE);
+  if (preview.length) {
+    results.replaceChildren(...preview.map(item => datasetCard(item, hasBrief, true)));
+  }
+}
+
+cancelButton.addEventListener("click", () => {
+  activeRequest?.abort();
+  activeRequest = null;
+  submit.disabled = false;
+  cancelButton.hidden = true;
+  resetResults();
+  emptyState("Search canceled", "Change the brief or search again.");
+  announcement.textContent = "Search canceled.";
+});
+
 form.elements.use_ai.addEventListener("change", () => {
   requirementEditor.hidden = !form.elements.use_ai.checked;
+});
+form.elements.search_online.addEventListener("change", () => {
+  sourcePicker.hidden = !form.elements.search_online.checked || !onlineSources.childElementCount;
 });
 
 suggestButton.addEventListener("click", async () => {
@@ -314,6 +506,15 @@ suggestButton.addEventListener("click", async () => {
 form.addEventListener("submit", async event => {
   event.preventDefault();
   const values = new FormData(form);
+  const online = values.has("search_online");
+  const sources = values.getAll("online_source");
+  if (online && onlineSources.childElementCount && !sources.length) {
+    showNotice("Select at least one online source.");
+    announcement.textContent = "Select at least one online source.";
+    sourcePicker.open = true;
+    onlineSources.querySelector("input").focus();
+    return;
+  }
   const useAI = values.has("use_ai");
   const requirements = useAI ? values.get("requirements").split(/\r?\n/).map(line => line.trim()).filter(Boolean) : [];
   const filters = Object.fromEntries(fields.map(name => [name, values.get(name)]));
@@ -330,7 +531,7 @@ form.addEventListener("submit", async event => {
   showNotice(null);
   count.textContent = "";
   showCoverage();
-  const online = values.has("search_online");
+  cancelButton.hidden = !online;
   const loading = values.has("use_ai") ? "Retrieving sources and reviewing your brief…"
     : online ? "Searching dataset sources…" : "Searching the catalog…";
   announcement.textContent = loading;
@@ -338,33 +539,37 @@ form.addEventListener("submit", async event => {
 
   try {
     const query = { brief: values.get("brief"), filters, use_ai: useAI, requirements, mode: online ? "online" : "catalog" };
-    const response = await fetch("/api/search", {
+    if (online && sources.length) query.sources = sources;
+    const response = await fetch(online ? "/api/search/stream" : "/api/search", {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
       body: JSON.stringify(query),
     });
-    const data = await response.json();
-    if (activeRequest !== controller) return;
     if (!response.ok) {
-      showNotice(data.error || "Search failed.");
+      const failure = await response.json();
+      if (activeRequest !== controller) return;
+      showNotice(failure.error || "Search failed.");
       announcement.textContent = notice.textContent;
       emptyState("Check your search", "Add a brief or adjust the selected filters.");
       return;
     }
-    const hasFilters = Object.values(filters).some(Boolean);
     const hasBrief = Boolean(query.brief.trim());
-    const noMatch = online && hasFilters && !data.results.some(item => item.fit === "match" && !filterOnly(item, hasBrief));
-    const messages = [noMatch ? "No verified filter match among the results checked." : "", data.warning]
-      .filter(Boolean).join(" ");
+    const data = online ? await readSearchUpdates(response, update => {
+      if (activeRequest === controller) showSearchPreview(update, hasBrief);
+    }) : await response.json();
+    if (activeRequest !== controller) return;
+    const messages = data.warning || "";
     showNotice(messages);
+    renderRecommendation(data.recommendation);
     if (online) showCoverage(data.sources);
     const total = data.results.length;
     count.textContent = total + (total === 1 ? " candidate" : " candidates");
     announcement.textContent = count.textContent + " shown." + (messages ? " " + messages : "");
     if (total) {
-      results.replaceChildren(...data.results.map(item => datasetCard(item, hasBrief)));
+      results.replaceChildren();
       completedSearch = { ...data, query };
       resultActions.hidden = false;
-      renderComparison();
+      showNextPage();
+      if (messages) announcement.textContent += " " + messages;
     }
     else {
       const incomplete = online && data.sources.some(source =>
@@ -381,6 +586,7 @@ form.addEventListener("submit", async event => {
     if (activeRequest === controller) {
       activeRequest = null;
       submit.disabled = false;
+      cancelButton.hidden = true;
     }
   }
 });
@@ -391,8 +597,11 @@ document.querySelector("#clear").addEventListener("click", () => {
   suggestionStatus.textContent = "";
   activeRequest = null;
   submit.disabled = false;
+  cancelButton.hidden = true;
   form.reset();
   requirementEditor.hidden = true;
+  sourcePicker.hidden = true;
+  sourcePicker.open = false;
   resetResults();
   form.elements.brief.focus();
 });
@@ -420,6 +629,17 @@ async function loadCatalog() {
     }
     form.elements.use_ai.disabled = !data.ai_available;
     aiStatus.textContent = data.ai_available ? "Sends your brief to Gemini when enabled" : "Available with a Gemini API key";
+    for (const name of data.online_sources || []) {
+      const label = element("label");
+      const checkbox = element("input");
+      checkbox.type = "checkbox";
+      checkbox.name = "online_source";
+      checkbox.value = name;
+      checkbox.defaultChecked = true;
+      label.append(checkbox, name);
+      onlineSources.append(label);
+    }
+    sourcePicker.hidden = !form.elements.search_online.checked || !onlineSources.childElementCount;
     document.querySelector("#catalog-count").textContent = data.count + " cataloged datasets";
     const items = data.datasets.map(item => {
       const row = element("div", "", "catalog-item");

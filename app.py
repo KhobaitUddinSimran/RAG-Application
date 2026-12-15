@@ -1,12 +1,16 @@
 """Run Dataset Scout on the local loopback interface."""
 import argparse
+from contextlib import closing
+from copy import deepcopy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+from threading import BoundedSemaphore
 from urllib.parse import urlsplit
 
 import discovery
 import llm
+from recommendation import recommend
 from selector import CATALOG, OPTIONS, search, validate_request
 
 
@@ -15,20 +19,71 @@ ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/quality.js": ("quality.js", "text/javascript; charset=utf-8"),
     "/favicon.ico": ("", ""),
 }
+ONLINE_SEARCH_SLOTS = BoundedSemaphore(3)
+
+
+def review_results(brief, filters, use_ai, requirements, results, sources):
+    warning = None
+    reviews = {}
+    if use_ai and not llm.configured():
+        warning = "AI review needs a Gemini API key. Showing search results."
+    elif use_ai and not brief:
+        warning = "Add a project brief to use AI review."
+    elif use_ai and results:
+        reviewable = [item for item in results if item["evidence"]][:6]
+        reviews = llm.review(brief, reviewable, requirements) if reviewable else {}
+        if not reviews:
+            warning = "AI review was unavailable. Showing search results."
+        elif len(reviews) < len(results):
+            warning = "AI review was only available for some results."
+    reviewed = [{**item, "review": reviews.get(item["id"], [])} for item in results]
+    return {"results": reviewed, "warning": warning, "sources": sources,
+            "recommendation": recommend(brief, filters, requirements, reviewed)}
+
+
+def progressive_search(brief, filters, use_ai, requirements, providers):
+    local = search(brief, filters)
+    local_source = {"name": "Local catalog", "status": "ok", "found": len(local)}
+    sources = {name: {"name": name, "status": "searching", "found": 0} for name in providers}
+    completed = {}
+    ranked = local
+    coverage = [local_source, *sources.values()]
+    yield {"stage": "searching", "sources": coverage, "results": ranked}
+    with closing(discovery.provider_results(brief, filters, providers)) as updates:
+        for name, (items, status) in updates:
+            completed[name] = items
+            sources[name] = status
+            # Merging attaches evidence to the first record. Keep provider outputs pristine.
+            candidates = [item for provider in providers for item in completed.get(provider, [])]
+            online = discovery.merge_duplicates(deepcopy(candidates), filters)
+            ranked = discovery.rank_shortlist(online + local, brief)
+            coverage = [local_source, *sources.values()]
+            yield {"stage": "searching", "sources": coverage, "results": ranked}
+    if use_ai and brief and llm.configured() and any(item["evidence"] for item in ranked):
+        yield {"stage": "reviewing", "sources": coverage, "results": ranked}
+    yield {"stage": "complete", **review_results(brief, filters, use_ai, requirements, ranked, coverage)}
 
 
 class Handler(BaseHTTPRequestHandler):
-    def respond(self, status, content_type, body):
+    def start_response(self, status, content_type, length=None):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
+        if length is None:
+            self.send_header("Connection", "close")
+            self.close_connection = True
+        else:
+            self.send_header("Content-Length", str(length))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
         self.end_headers()
+
+    def respond(self, status, content_type, body):
+        self.start_response(status, content_type, len(body))
         self.wfile.write(body)
 
     def send_json(self, status, payload):
@@ -44,7 +99,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/api/catalog":
             return self.send_json(200, {"count": len(CATALOG), "options": OPTIONS,
-                                        "datasets": CATALOG, "ai_available": llm.configured()})
+                                        "datasets": CATALOG, "ai_available": llm.configured(),
+                                        "online_sources": list(discovery.online_providers())})
         if path not in ASSETS:
             return self.send_json(404, {"error": "Page not found."})
         name, content_type = ASSETS[path]
@@ -55,7 +111,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.trusted_host():
             return self.send_json(403, {"error": "Open the app using its local URL."})
         path = urlsplit(self.path).path
-        if path not in ("/api/search", "/api/requirements"):
+        if path not in ("/api/search", "/api/search/stream", "/api/requirements"):
             return self.send_json(404, {"error": "Page not found."})
         origin = self.headers.get("Origin")
         if origin is not None and origin != f'http://{self.headers["Host"]}':
@@ -84,33 +140,43 @@ class Handler(BaseHTTPRequestHandler):
             mode = payload.get("mode", "catalog")
             if mode not in ("catalog", "online"):
                 raise ValueError("Choose catalog or online search.")
+            if path == "/api/search/stream" and mode != "online":
+                raise ValueError("Progressive search is available in online mode.")
+            providers = discovery.online_providers()
+            if mode == "online" and "sources" in payload:
+                names = payload["sources"]
+                if not isinstance(names, list) or not names or len(names) > len(providers) or any(
+                    not isinstance(name, str) or name not in providers for name in names
+                ):
+                    raise ValueError("Select at least one listed online source.")
+                providers = {name: provider for name, provider in providers.items() if name in names}
         except (UnicodeError, json.JSONDecodeError, RecursionError):
             return self.send_json(400, {"error": "The search could not be read as JSON."})
         except ValueError as error:
             return self.send_json(400, {"error": str(error)})
 
+        if path == "/api/search/stream":
+            if not ONLINE_SEARCH_SLOTS.acquire(blocking=False):
+                return self.send_json(429, {"error": "Online search is busy. Try again shortly."})
+            try:
+                with closing(progressive_search(brief, filters, use_ai, requirements, providers)) as updates:
+                    self.start_response(200, "application/x-ndjson; charset=utf-8")
+                    for update in updates:
+                        self.wfile.write(json.dumps(update).encode("utf-8") + b"\n")
+                        self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            finally:
+                ONLINE_SEARCH_SLOTS.release()
+            return
+
         results = search(brief, filters)
         sources = [{"name": "Local catalog", "status": "ok", "found": len(results)}]
         if mode == "online":
-            online, online_sources = discovery.search_online(brief, filters)
+            online, online_sources = discovery.search_online(brief, filters, providers)
             results = discovery.rank_shortlist(online + results, brief)
             sources.extend(online_sources)
-        warning = None
-        reviews = {}
-        if use_ai and not llm.configured():
-            warning = "AI review needs a Gemini API key. Showing search results."
-        elif use_ai and not brief:
-            warning = "Add a project brief to use AI review."
-        elif use_ai and results:
-            reviewable = [item for item in results if item["evidence"]][:6]
-            reviews = llm.review(brief, reviewable, requirements) if reviewable else {}
-            if not reviews:
-                warning = "AI review was unavailable. Showing search results."
-            elif len(reviews) < len(results):
-                warning = "AI review was only available for some results."
-        for item in results:
-            item["review"] = reviews.get(item["id"], [])
-        self.send_json(200, {"results": results, "warning": warning, "sources": sources})
+        self.send_json(200, review_results(brief, filters, use_ai, requirements, results, sources))
 
 
 def main():

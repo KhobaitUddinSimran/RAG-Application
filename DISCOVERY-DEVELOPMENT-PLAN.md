@@ -2,6 +2,8 @@
 
 This plan extends the existing [Dataset Scout roadmap](ROADMAP.md). It covers discovery beyond the nine-entry local catalog, from the first live repository search to a measured portfolio release and a later public-web search mode.
 
+The [research platform expansion plan](RESEARCH-PLATFORM-PLAN.md) covers work after the current multi-source app, including deeper discovery, distribution-level verification, saved projects, and reusable research exports.
+
 **Release goal.** A researcher submits an unfamiliar dataset brief and gets a ranked shortlist from the local catalog, Hugging Face Hub, and Zenodo. Each candidate shows which requirements are met, contradicted, or unverified, with source links. The app shows the repositories searched and any that were unavailable during that run.
 
 ## 1. Product behavior
