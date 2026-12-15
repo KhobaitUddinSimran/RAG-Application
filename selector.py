@@ -17,6 +17,7 @@ STOPWORDS = set("""
 a about an and are as at be Build by can classify classification data dataset datasets do for
 from have i in is it learning machine model need of on or project research should that the to
 train use want which will with for labeled labelled public download available documented examples records
+find looking please search me my you publicly measurement measurements
 """.lower().split())
 SYNONYMS = {
     "bike": "bicycle", "bikes": "bicycle", "bicycles": "bicycle",

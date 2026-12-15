@@ -7,6 +7,8 @@ const announcement = document.querySelector("#announcement");
 const notice = document.querySelector("#notice");
 const recommendation = document.querySelector("#recommendation");
 const coverage = document.querySelector("#coverage");
+const searchQueries = document.querySelector("#search-queries");
+const sourceQueries = document.querySelector("#source-queries");
 const submit = document.querySelector("#submit");
 const cancelButton = document.querySelector("#cancel-search");
 const loadMoreButton = document.querySelector("#load-more");
@@ -19,11 +21,16 @@ const resultActions = document.querySelector("#result-actions");
 const comparison = document.querySelector("#comparison");
 const comparisonStatus = document.querySelector("#comparison-status");
 const exportButton = document.querySelector("#export-results");
+const exportSampleNote = document.querySelector("#export-sample-note");
 const selected = new Map();
 const qualityDialog = document.querySelector("#sample-quality");
 const qualityFile = document.querySelector("#quality-file");
 const qualityStatus = document.querySelector("#quality-status");
 const qualityReport = document.querySelector("#quality-report");
+const qualityMessage = document.querySelector("#quality-message");
+const removeQuality = document.querySelector("#remove-quality");
+const sampleReports = new Map();
+let qualityCandidateId;
 let currentQualityRead;
 let completedSearch;
 const PAGE_SIZE = 8;
@@ -158,12 +165,14 @@ function datasetCard(item, hasBrief, provisional = false) {
   const actions = element("div", "", "card-actions");
   const inspect = element("button", "Check CSV sample", "text-button");
   inspect.type = "button";
+  inspect.dataset.sampleCandidateId = item.id;
   inspect.addEventListener("click", () => {
     currentQualityRead = null;
+    qualityCandidateId = item.id;
     document.querySelector("#quality-dataset").textContent = item.name;
     qualityFile.value = "";
-    qualityStatus.textContent = "Not assessed";
-    qualityReport.replaceChildren();
+    qualityMessage.textContent = "";
+    renderCsvReport();
     qualityDialog.showModal();
   });
   actions.append(label, inspect);
@@ -171,50 +180,82 @@ function datasetCard(item, hasBrief, provisional = false) {
   return card;
 }
 
-qualityDialog.addEventListener("close", () => { currentQualityRead = null; });
+qualityDialog.addEventListener("close", () => {
+  currentQualityRead = null;
+  qualityCandidateId = null;
+  qualityFile.value = "";
+});
+removeQuality.addEventListener("click", () => {
+  currentQualityRead = null;
+  sampleReports.delete(qualityCandidateId);
+  qualityFile.value = "";
+  qualityMessage.textContent = "Sample report removed.";
+  renderCsvReport();
+  renderComparison();
+  qualityFile.focus();
+});
 qualityFile.addEventListener("change", async () => {
   const file = qualityFile.files[0];
+  const candidateId = qualityCandidateId;
   const read = {};
   currentQualityRead = read;
-  qualityReport.replaceChildren();
-  qualityStatus.textContent = file ? "Reading sample…" : "Not assessed";
+  qualityMessage.textContent = "";
   if (!file) return;
+  qualityFile.value = "";
+  const failurePrefix = sampleReports.has(candidateId) ? "Previous report kept. " : "Not assessed. ";
   if (file.size > MAX_SAMPLE_BYTES) {
-    qualityStatus.textContent = "Not assessed. Choose a file up to 2 MiB.";
+    qualityMessage.textContent = failurePrefix + "Choose a file up to 2 MiB.";
     return;
   }
+  qualityMessage.textContent = "Reading sample…";
   try {
     const data = await file.arrayBuffer();
     if (currentQualityRead !== read || !qualityDialog.open) return;
     const report = profileCsv(new TextDecoder("utf-8", { fatal: true }).decode(data));
-    showCsvReport(report);
+    sampleReports.set(candidateId, { fileName: file.name, checkedAt: new Date().toISOString(), report });
+    qualityMessage.textContent = "";
+    renderCsvReport();
+    renderComparison();
   } catch (error) {
     if (currentQualityRead === read && qualityDialog.open) {
-      qualityStatus.textContent = error instanceof TypeError ? "Not assessed. Choose a UTF-8 CSV." :
-        "Not assessed. " + error.message;
+      qualityMessage.textContent = failurePrefix +
+        (error instanceof TypeError ? "Choose a UTF-8 CSV." : error.message);
     }
   }
 });
 
-function showCsvReport(report) {
-  qualityStatus.textContent = report.hasIssues ? "Issues found in this sample" : "No issues found in this sample";
-  const summary = element("p", report.inspectedRows.toLocaleString() + " rows inspected · " +
-    report.validRows.toLocaleString() + " rows with the expected column count" +
-    (report.capped ? " · capped at " + SAMPLE_ROWS.toLocaleString() + " rows" : ""), "metadata");
+const sampleMetrics = [
+  ["Rows with the wrong column count", report => [report.wrongWidth, report.inspectedRows]],
+  ["Exact duplicate rows beyond the first copy", report => [report.duplicates, report.validRows]],
+  ["Blank cells in correctly shaped rows", report => [report.blankCells, report.validRows * report.columns.length]],
+  ["Blank header names", report => [report.missingHeaders, report.columns.length]],
+  ["Repeated header names beyond the first", report => [report.duplicateHeaders, report.columns.length]],
+];
+
+function sampleVerdict(report) {
+  if (!report) return "Not assessed";
+  return report.hasIssues ? "Issues found in this sample" : "No issues found in this sample";
+}
+
+function sampleScope(report) {
+  return report.inspectedRows.toLocaleString() + " rows inspected" + (report.capped ? " (row limit reached)" : "");
+}
+
+function renderCsvReport() {
+  const sample = sampleReports.get(qualityCandidateId);
+  qualityStatus.textContent = sampleVerdict(sample?.report);
+  removeQuality.hidden = !sample;
+  qualityReport.replaceChildren();
+  if (!sample) return;
+  const { fileName, checkedAt, report } = sample;
+  const summary = element("p", sampleScope(report) + " · " + report.validRows.toLocaleString() +
+    " rows with the expected column count", "metadata");
   const checks = element("ul", "", "evidence-list");
-  const metrics = [
-    ["Rows with the wrong column count", report.wrongWidth, report.inspectedRows],
-    ["Exact duplicate rows beyond the first copy", report.duplicates, report.validRows],
-    ["Blank cells in correctly shaped rows", report.blankCells, report.validRows * report.columns.length],
-  ];
-  for (const [label, value, denominator] of metrics) {
-    addEvidence(checks, null, label, value.toLocaleString() + " of " + denominator.toLocaleString(), []);
+  for (const [label, countsFor] of sampleMetrics) {
+    addEvidence(checks, null, label, formatSampleCount(countsFor(report)), []);
   }
-  if (report.missingHeaders || report.duplicateHeaders) {
-    addEvidence(checks, null, "Header names", report.missingHeaders + " blank · " +
-      report.duplicateHeaders + " repeated", []);
-  }
-  qualityReport.append(summary, checks);
+  qualityReport.append(element("p", fileName + " · Checked " + new Date(checkedAt).toLocaleString(), "metadata"),
+    summary, checks);
   const blankColumns = report.columns.filter(column => column.blanks);
   if (blankColumns.length) {
     const columns = evidenceList("Columns with blank values");
@@ -236,6 +277,11 @@ function showCsvReport(report) {
   }
 }
 
+function formatSampleCount([value, denominator]) {
+  if (!denominator) return "Not measurable (no correctly shaped rows)";
+  return value.toLocaleString() + " of " + denominator.toLocaleString();
+}
+
 function renderComparison() {
   const items = [...selected.values()];
   comparisonStatus.textContent = items.length + " of 3 datasets selected for comparison";
@@ -243,6 +289,11 @@ function renderComparison() {
   results.querySelectorAll("[data-candidate-id]").forEach(checkbox => {
     checkbox.disabled = items.length >= 3 && !checkbox.checked;
   });
+  results.querySelectorAll("[data-sample-candidate-id]").forEach(button => {
+    button.textContent = sampleReports.has(button.dataset.sampleCandidateId) ? "View CSV report" : "Check CSV sample";
+  });
+  const exportItems = items.length ? items : completedSearch.results;
+  exportSampleNote.hidden = !exportItems.some(item => sampleReports.has(item.id));
   comparison.hidden = items.length < 2;
   comparison.replaceChildren();
   if (comparison.hidden) return;
@@ -286,6 +337,19 @@ function renderComparison() {
       return cell;
     }]);
   }
+  rows.push(["CSV sample quality", item => sampleVerdict(sampleReports.get(item.id)?.report)]);
+  if (items.some(item => sampleReports.has(item.id))) {
+    rows.push(["Sample scope", item => {
+      const sample = sampleReports.get(item.id);
+      return sample ? sampleScope(sample.report) : "—";
+    }]);
+    for (const [label, countsFor] of sampleMetrics) {
+      rows.push([label, item => {
+        const sample = sampleReports.get(item.id);
+        return sample ? formatSampleCount(countsFor(sample.report)) : "—";
+      }]);
+    }
+  }
   for (const [name, valueFor] of rows) {
     const row = body.insertRow();
     const label = element("th", name);
@@ -300,6 +364,9 @@ function renderComparison() {
 
 function clearComparison() {
   selected.clear();
+  sampleReports.clear();
+  currentQualityRead = null;
+  if (qualityDialog.open) qualityDialog.close();
   completedSearch = null;
   resultActions.hidden = true;
   loadMoreButton.hidden = true;
@@ -364,7 +431,17 @@ exportButton.addEventListener("click", () => {
   const { query, sources, warning, recommendation } = completedSearch;
   const data = {
     query, sources, warning, recommendation,
-    datasets: candidates.map(({ observations, ...dataset }) => dataset),
+    datasets: candidates.map(({ observations, ...dataset }) => {
+      const sample = sampleReports.get(dataset.id);
+      if (!sample) return dataset;
+      const { columns, ...counts } = sample.report;
+      return { ...dataset, sample_quality: {
+        scope: "user-provided CSV sample; not the full dataset",
+        checked_at: sample.checkedAt,
+        columnCount: columns.length,
+        ...counts,
+      } };
+    }),
   };
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], {
     type: "application/json",
@@ -393,6 +470,13 @@ function showCoverage(sources = []) {
     return source.name + " · " + labels[source.status] + found;
   }).join(" / ");
   coverage.hidden = !sources.length;
+  sourceQueries.replaceChildren();
+  for (const source of sources) {
+    if (!source.queries?.length) continue;
+    addEvidence(sourceQueries, null, source.name, source.queries.join(" → "), []);
+  }
+  searchQueries.hidden = !sourceQueries.childElementCount;
+  if (!sources.length) searchQueries.open = false;
 }
 
 function resetResults() {
@@ -508,6 +592,7 @@ form.addEventListener("submit", async event => {
   const values = new FormData(form);
   const online = values.has("search_online");
   const sources = values.getAll("online_source");
+  const searchTopic = values.get("search_topic").trim();
   if (online && onlineSources.childElementCount && !sources.length) {
     showNotice("Select at least one online source.");
     announcement.textContent = "Select at least one online source.";
@@ -540,6 +625,7 @@ form.addEventListener("submit", async event => {
   try {
     const query = { brief: values.get("brief"), filters, use_ai: useAI, requirements, mode: online ? "online" : "catalog" };
     if (online && sources.length) query.sources = sources;
+    if (online && searchTopic) query.search_topic = searchTopic;
     const response = await fetch(online ? "/api/search/stream" : "/api/search", {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
       body: JSON.stringify(query),
@@ -577,6 +663,16 @@ form.addEventListener("submit", async event => {
       emptyState("No candidates found", incomplete
         ? "Some sources did not complete the search. Try again or use a shorter dataset topic."
         : "Try a dataset name, a shorter topic, or broader filters.");
+      if (!online && hasBrief) {
+        const searchOnline = element("button", "Search public sources", "text-button");
+        searchOnline.type = "button";
+        searchOnline.addEventListener("click", () => {
+          form.elements.search_online.checked = true;
+          form.elements.search_online.dispatchEvent(new Event("change"));
+          form.requestSubmit();
+        });
+        results.firstElementChild.append(searchOnline);
+      }
     }
   } catch (error) {
     if (controller.signal.aborted) return;
@@ -611,6 +707,7 @@ for (const button of document.querySelectorAll("[data-example]")) {
   button.addEventListener("click", () => {
     const example = examples[button.dataset.example];
     form.elements.sample_scope.value = "total";
+    form.elements.search_topic.value = "";
     for (const [field, value] of Object.entries(example)) form.elements[field].value = value;
     submit.disabled = false;
     form.requestSubmit();

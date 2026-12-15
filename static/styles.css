@@ -44,7 +44,7 @@ h1 { font-size: clamp(2.2rem, 4.65vw, 3.75rem); letter-spacing: -.058em; line-he
 .panel-heading, .result-heading, .dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .panel-heading { margin-bottom: 15px; }
 h2 { font-size: 21px; margin: 0; letter-spacing: -.037em; }
-textarea, select, input[type=number] { width: 100%; min-width: 0; border: 1px solid #ccd6e6; border-radius: 8px; padding: 10px 11px; color: var(--ink); background: #fff; }
+textarea, select, input[type=number], input[type=text] { width: 100%; min-width: 0; border: 1px solid #ccd6e6; border-radius: 8px; padding: 10px 11px; color: var(--ink); background: #fff; }
 textarea { resize: vertical; min-height: 104px; line-height: 1.45; font-size: 15px; }
 textarea::placeholder, input::placeholder { color: #60718a; opacity: 1; }
 .examples { margin: 12px 0 18px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -74,6 +74,7 @@ legend { padding: 0; font-size: 15px; font-weight: 750; margin-bottom: 10px; }
 .source-options { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; font-size: 13px; }
 .source-options label { display: inline-flex; align-items: center; gap: 5px; }
 .source-options input { accent-color: var(--blue); }
+.search-topic { display: grid; gap: 5px; margin-top: 10px; font-size: 13px; }
 .compare-choice { display: inline-flex; gap: 7px; align-items: center; font-size: 13px; margin-top: 12px; }
 .compare-choice input { accent-color: var(--blue); }
 .card-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 15px; }

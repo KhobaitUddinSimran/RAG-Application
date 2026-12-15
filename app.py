@@ -44,7 +44,8 @@ def review_results(brief, filters, use_ai, requirements, results, sources):
             "recommendation": recommend(brief, filters, requirements, reviewed)}
 
 
-def progressive_search(brief, filters, use_ai, requirements, providers):
+def progressive_search(brief, filters, use_ai, requirements, providers, search_topic=""):
+    online_topic = search_topic or brief
     local = search(brief, filters)
     local_source = {"name": "Local catalog", "status": "ok", "found": len(local)}
     sources = {name: {"name": name, "status": "searching", "found": 0} for name in providers}
@@ -52,14 +53,14 @@ def progressive_search(brief, filters, use_ai, requirements, providers):
     ranked = local
     coverage = [local_source, *sources.values()]
     yield {"stage": "searching", "sources": coverage, "results": ranked}
-    with closing(discovery.provider_results(brief, filters, providers)) as updates:
+    with closing(discovery.provider_results(online_topic, filters, providers)) as updates:
         for name, (items, status) in updates:
             completed[name] = items
             sources[name] = status
             # Merging attaches evidence to the first record. Keep provider outputs pristine.
             candidates = [item for provider in providers for item in completed.get(provider, [])]
             online = discovery.merge_duplicates(deepcopy(candidates), filters)
-            ranked = discovery.rank_shortlist(online + local, brief)
+            ranked = discovery.rank_shortlist(online + local, online_topic)
             coverage = [local_source, *sources.values()]
             yield {"stage": "searching", "sources": coverage, "results": ranked}
     if use_ai and brief and llm.configured() and any(item["evidence"] for item in ranked):
@@ -142,6 +143,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Choose catalog or online search.")
             if path == "/api/search/stream" and mode != "online":
                 raise ValueError("Progressive search is available in online mode.")
+            search_topic = payload.get("search_topic", "") if mode == "online" else ""
+            if not isinstance(search_topic, str) or len(search_topic) > 160:
+                raise ValueError("Keep online search terms within 160 characters.")
+            search_topic = search_topic.strip()
             providers = discovery.online_providers()
             if mode == "online" and "sources" in payload:
                 names = payload["sources"]
@@ -159,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
             if not ONLINE_SEARCH_SLOTS.acquire(blocking=False):
                 return self.send_json(429, {"error": "Online search is busy. Try again shortly."})
             try:
-                with closing(progressive_search(brief, filters, use_ai, requirements, providers)) as updates:
+                with closing(progressive_search(brief, filters, use_ai, requirements, providers, search_topic)) as updates:
                     self.start_response(200, "application/x-ndjson; charset=utf-8")
                     for update in updates:
                         self.wfile.write(json.dumps(update).encode("utf-8") + b"\n")
@@ -173,8 +178,9 @@ class Handler(BaseHTTPRequestHandler):
         results = search(brief, filters)
         sources = [{"name": "Local catalog", "status": "ok", "found": len(results)}]
         if mode == "online":
-            online, online_sources = discovery.search_online(brief, filters, providers)
-            results = discovery.rank_shortlist(online + results, brief)
+            online_topic = search_topic or brief
+            online, online_sources = discovery.search_online(online_topic, filters, providers)
+            results = discovery.rank_shortlist(online + results, online_topic)
             sources.extend(online_sources)
         self.send_json(200, review_results(brief, filters, use_ai, requirements, results, sources))
 

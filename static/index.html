@@ -59,7 +59,10 @@
             <span>Searches public dataset catalogs and GitHub using your brief</span>
           </div>
           <details id="source-picker" hidden>
-            <summary>Online sources</summary>
+            <summary>Online sources and terms</summary>
+            <label class="search-topic">Online search terms (optional)
+              <input name="search_topic" type="text" maxlength="160" placeholder="Use the project brief">
+            </label>
             <div id="online-sources" class="source-options"></div>
           </details>
           <div class="ai-setting">
@@ -81,13 +84,18 @@
         <div class="result-heading"><h2 id="result-heading">Results</h2><span id="result-count"></span></div>
         <p id="announcement" role="status" class="sr-only"></p>
         <p id="coverage" class="metadata" hidden></p>
+        <details id="search-queries" hidden>
+          <summary>Queries sent to sources</summary>
+          <ul id="source-queries" class="evidence-list"></ul>
+        </details>
         <p id="notice" class="notice" hidden></p>
         <section id="recommendation" class="recommendation" aria-label="Dataset recommendation" hidden></section>
         <div id="result-actions" class="result-actions" hidden>
           <p id="comparison-status" class="metadata" role="status"></p>
           <button id="export-results" class="text-button" type="button">Export all results as JSON</button>
+          <p id="export-sample-note" class="metadata" hidden>Export includes sample counts, but not CSV files, filenames, or column names.</p>
         </div>
-        <div id="comparison" class="comparison" hidden></div>
+        <div id="comparison" class="comparison" role="region" aria-label="Dataset comparison" tabindex="0" hidden></div>
         <div id="results">
           <div class="empty">
             <span class="empty-mark" aria-hidden="true">⌕</span>
@@ -109,7 +117,9 @@
     <p class="metadata">Choose a CSV for this dataset. The file stays in this browser. Use a header row and a file up to 2 MiB.</p>
     <label class="quality-picker">CSV sample <input id="quality-file" type="file" accept=".csv,text/csv"></label>
     <p id="quality-status" class="metadata" role="status">Not assessed</p>
+    <p id="quality-message" class="metadata" role="status"></p>
     <div id="quality-report"></div>
+    <button id="remove-quality" class="text-button" type="button" hidden>Remove sample report</button>
   </dialog>
   <dialog id="catalog">
     <div class="dialog-heading"><h2>Dataset catalog</h2><form method="dialog"><button type="submit" class="text-button">Close</button></form></div>

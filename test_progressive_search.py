@@ -1,6 +1,7 @@
 from contextlib import closing
 from threading import Event
 import unittest
+from unittest.mock import patch
 
 from app import progressive_search
 from discovery import make_candidate
@@ -13,6 +14,21 @@ def candidate(identifier, provider, doi=None):
 
 
 class ProgressiveSearchTests(unittest.TestCase):
+    def test_online_topic_override_keeps_original_brief_for_review(self):
+        filters = {"access": "Public download"}
+
+        def provider(topic, received_filters):
+            self.assertEqual(topic, "football player tracking")
+            self.assertEqual(received_filters, filters)
+            return [], {"name": "Provider", "status": "empty", "found": 0, "queries": [topic]}
+
+        brief = "How do football players move off the ball?"
+        with patch("app.review_results", return_value={}) as review:
+            updates = list(progressive_search(brief, filters, False, [], {"Provider": provider},
+                                              search_topic="football player tracking"))
+        self.assertEqual(updates[-2]["sources"][-1]["queries"], ["football player tracking"])
+        self.assertEqual(review.call_args.args[:2], (brief, filters))
+
     def test_fast_results_arrive_before_slow_provider_and_final_rank_is_stable(self):
         release = Event()
 

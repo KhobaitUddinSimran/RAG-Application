@@ -5,10 +5,12 @@ from threading import Barrier
 import unittest
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlsplit
 
 from discovery import (discover, discover_bigquery, discover_datacite, discover_europa,
                        discover_github, discover_kaggle, discover_zenodo, merge_duplicates,
                        rank_shortlist, search_online)
+from selector import search
 
 
 class DiscoveryTests(unittest.TestCase):
@@ -49,28 +51,52 @@ class DiscoveryTests(unittest.TestCase):
         with patch.dict("discovery.os.environ", {"BIGQUERY_ACCESS_TOKEN": ""}):
             self.assertEqual(discover_bigquery("weather", {})[1]["status"], "auth_required")
 
-    def test_football_off_ball_brief_falls_back_to_tracking(self):
+    def test_hub_retries_with_topic_words_on_unrelated_briefs(self):
         def fetch_fixture(url):
-            if "search=Football+" in url:
-                return "[]"
-            if "search=soccertrack" in url:
-                return '[{"id":"author/soccertrack"}]'
-            if "search=soccer" in url:
-                return '[{"id":"author/soccer-video"}]'
-            return "{}" if "/api/" in url else "Player tracking dataset."
-        results, source = discover("Football off the ball Movement", {}, fetch_fixture)
-        self.assertEqual([item["id"] for item in results],
-                         ["huggingface:author/soccertrack", "huggingface:author/soccer-video"])
-        self.assertEqual(source["cards_read"], 2)
+            query = parse_qs(urlsplit(url).query).get("search")
+            if query:
+                slug = {"permafrost thaw": "permafrost", "satellite observations": "satellite",
+                        "chest x-ray": "xray"}.get(query[0])
+                return json.dumps([{"id": f"author/{slug}"}] if slug else [])
+            return "{}" if "/api/" in url else "Dataset documentation."
+
+        cases = [
+            ("I'm looking for permafrost thaw measurements in Alaska", "permafrost thaw measurements alaska",
+             "permafrost thaw", "permafrost"),
+            ("Can you find publicly available satellite observations of urban heat islands?",
+             "satellite observations urban heat islands", "satellite observations", "satellite"),
+            ("I'm looking for annotated chest X-ray images", "annotated chest x-ray images", "chest x-ray", "xray"),
+        ]
+        for brief, focused, fallback, slug in cases:
+            with self.subTest(brief=brief):
+                results, source = discover(brief, {}, fetch_fixture)
+                self.assertEqual([item["id"] for item in results], [f"huggingface:author/{slug}"])
+                self.assertEqual(source["queries"], [focused, fallback])
+
+    def test_generic_measurement_word_does_not_create_an_unrelated_local_match(self):
+        self.assertEqual(search("I'm looking for permafrost thaw measurements", {}), [])
+
+    def test_metadata_search_keeps_measurement_names_and_years(self):
+        get = Mock(return_value='{"data":[]}')
+        _, source = discover_datacite("Please find PM2.5 readings in 2023", {}, get)
+        self.assertEqual(source["queries"], ['"pm2.5" AND "readings" AND "2023"', '"pm2.5" AND "readings"'])
+        self.assertEqual(source["status"], "empty")
+
+    def test_catalog_timeout_does_not_trigger_a_fallback_query(self):
+        get = Mock(side_effect=TimeoutError())
+        _, source = discover_zenodo("urban heat island measurements", {}, get)
+        self.assertEqual(source["status"], "timeout")
+        self.assertEqual(len(source["queries"]), 1)
+        get.assert_called_once()
 
     def test_datacite_preserves_doi_and_leaves_access_unverified(self):
         attrs = {"doi": "10.1234/Football", "types": {"resourceTypeGeneral": "Dataset"},
                  "titles": [{"title": "Football tracking"}],
                  "descriptions": [{"descriptionType": "Abstract", "description": "<p>Player positions.</p>"}]}
         get = Mock(return_value=json.dumps({"data": [{"attributes": attrs}]}))
-        results, source = discover_datacite("Football off-ball movement", {"access": "Public download"}, get)
+        results, source = discover_datacite("Football player tracking", {"access": "Public download"}, get)
         self.assertIn("resource-type-id=dataset", get.call_args.args[0])
-        self.assertIn("player+tracking", get.call_args.args[0])
+        self.assertEqual(source["queries"], ['"football" AND "player" AND "tracking"'])
         self.assertEqual(source["status"], "ok")
         item = results[0]
         self.assertEqual(item["url"], "https://doi.org/10.1234/football")
@@ -105,6 +131,12 @@ class DiscoveryTests(unittest.TestCase):
         candidates = [unrelated, related, exact]
         self.assertEqual(rank_shortlist(candidates, "nyu-mll/glue"), [exact, related, unrelated])
         self.assertEqual(rank_shortlist(candidates)[0], unrelated)
+
+    def test_multiple_topic_matches_outrank_generic_provider_matches(self):
+        generic = {"id": "repo:temperature", "name": "Temperature records", "fit": "match"}
+        specific = {"id": "repo:city-observations", "name": "Urban heat islands", "fit": "unknown",
+                    "evidence": {"overview": {"text": "Satellite observations of city temperatures."}}}
+        self.assertEqual(rank_shortlist([generic, specific], "Urban heat islands satellite"), [specific, generic])
 
     def test_rate_limit_and_malformed_responses_preserve_source_status(self):
         rate_limit = HTTPError("https://zenodo.org/api/records", 429, "Too many requests", {}, None)

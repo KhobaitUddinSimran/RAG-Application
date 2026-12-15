@@ -12,6 +12,14 @@ The first platform release should serve three repeatable workflows.
 
 Use football tracking as an end-to-end acceptance case. A user looking for off-ball movement should discover relevant repositories without hardcoded results, distinguish player-coordinate data from event-only records, identify approval conditions, and save the evidence for their selection. Verify the same workflow on unrelated topics before optimizing for football.
 
+## Lightweight by default
+
+- **One command, no setup services.** Keep the Python standard-library server and plain HTML, CSS, and JavaScript. The core app runs with `python3 app.py`, without package installation, a frontend build, accounts, API keys, or a database. Local search, recommendations, CSV checks, comparisons, and export work offline.
+- **Do more work only when asked.** Keep local search usable on its own. For online discovery, use a small set of relevant sources for Quick Search. Make Deep Search, extra pages, and Gemini review explicit choices. Reuse the current request limits and in-process cache; add persistent storage only if a measured bottleneck justifies it.
+- **Handle metadata, not datasets.** Keep user-provided CSVs in the browser, under the current 2 MiB and 5,000-row inspection limits. Keep full dataset downloads at the publisher. Save only notes, links, evidence, and summary findings locally or in export files.
+- **Keep the main screen simple.** Lead with the brief, recommendation, and shortlist. Reveal source controls, evidence, comparison, and diagnostics when requested rather than adding permanent panels.
+- **Prove the cost is worth it.** When a feature adds requests, browser work, or a dependency, compare it with the existing keyless workflow. Record request count, time to first useful result, and what new usable results or better decisions it delivers. Leave features that do not help the core workflow out of the release.
+
 ## Starting point
 
 The app searches a nine-entry local catalog and seven online sources. Hugging Face, Zenodo, DataCite, Data.europa.eu, Kaggle, and GitHub contribute candidates, and BigQuery is configured separately with OAuth. Existing features include exact Hugging Face ID lookup, source outcomes, selected metadata checks, an optional Gemini evidence review, comparison of up to three results, and JSON export.
@@ -27,7 +35,7 @@ The gaps that matter most are explanations for top results, evidence about data 
 - Add **Quick Search** for the most relevant sources and **Deep Search** for broader sources and more pages. Show results as providers finish, preserve the order across pagination, and offer a retry for an individual failed source.
 - Pilot multilingual search with original-language metadata preserved. Show the original title alongside any translation. Let researchers filter on dataset language, geography, and date where the publisher documents them.
 - Compare rank fusion and topical reranking on the same candidate pool. Keep relevance, requirement fit, and evidence completeness as separate signals. Fit-only records can be explored as alternatives, with a visible indication that topical relevance is weak.
-- Add timeout and rate-limit handling, bounded concurrency, per-source request budgets, freshness timestamps, and a small persistent metadata cache. Keep searches usable when Gemini, BigQuery credentials, or other optional providers are unavailable.
+- Add timeout and rate-limit handling, bounded concurrency, per-source request budgets, and freshness timestamps. Start with the existing in-process metadata cache. Keep searches usable when Gemini, BigQuery credentials, or other optional providers are unavailable.
 
 **Acceptance.** A slow or unauthorized provider does not block other results. A researcher can see which sources were attempted and load additional unique candidates. The GLUE query continues to place the relevant record above unrelated datasets that pass a size filter.
 
@@ -95,17 +103,21 @@ The gaps that matter most are explanations for top results, evidence about data 
 
 - **Release A · Explain the shortlist.** Keep the existing progressive search. Add **Why this dataset?**, a next-best alternative, and a no-verified-match state that explains the blocker. Continue source routing and provider-side pagination after the recommendation behavior is tested.
 - **Release B · Quality and useful comparisons.** Add the quality panel for CSV samples, a preparation checklist, and side-by-side comparisons of observed issues. Run the clean, dirty, and unassessed demo cases.
-- **Release C · Broader discovery and access.** Add public-web search, link inspection, publisher verification, version and file metadata, and access paths. Measure which new results a researcher can use.
-- **Release D · Local reproducibility.** Add saved shortlists, decision notes, import and export, and dataset change checks. Add paper-to-data discovery and other domain connectors where evaluation shows missed datasets.
+- **Release C · Broader discovery and access.** Start with URL or DOI inspection and publisher access links. Pilot one opt-in web adapter only if it adds usable results on missed benchmark briefs.
+- **Release D · Local reproducibility.** Add browser-local saved shortlists and decision notes. Reuse the existing JSON export format for sharing and reopening a shortlist before adding new formats.
 
-Keep the existing local workflow as the reproducible baseline. A small persistent database and a bounded background worker are enough to test the search workflow before adopting a distributed index or multiple services. Choose the public-web provider after checking terms, predictable cost, and coverage on representative briefs. Prioritize publisher verification and accessible results ahead of adding another connector simply to increase the source count.
-
-The next implementation slice is **Why this dataset?** on the existing shortlist. Start with deterministic reasons from topical relevance, verified checks, and known trade-offs. Test a clear winner, a close alternative, and a search with a missing mandatory requirement before adding the CSV quality panel.
+Defer scheduled dataset monitoring, broad crawling, full PDF ingestion, and additional domain connectors until the benchmark or researcher feedback shows a concrete gap. No separate workers, hosted storage, or vector database are planned for the core app. Choose a public-web provider only after checking its terms, cost, and coverage on representative briefs.
 
 ### Release A progress
 
 The first slice is implemented. The web app lets researchers choose online sources and streams preliminary results and status as each finishes. Comparison and export use the final deduplicated ranking. **Load more results** reveals eight additional candidates from that ranking while preserving selected datasets. The original synchronous API remains available. Browser checks cover partial provider failure, cancellation, source selection, and a stable second page.
 
-This pagination reveals more of the current shortlist. Provider-side pagination, Quick and Deep routing, persistent caching, and evaluation of the expanded sources remain open in Release A.
+This pagination reveals more of the current shortlist. Online searches now extract topic words, use bounded shorter queries after empty listings, and show the queries actually sent. This replaces football-only query branches. Researchers can also enter more precise online terms while keeping their brief and filters. The shortlist ranks title and evidence matches ahead of filter-only matches. Provider-side pagination, Quick and Deep routing, and evaluation of the expanded sources remain open in Release A.
 
-The first recommendation and quality features are implemented. A completed search explains its top choice or its closest unverified candidate with source links. Researchers can check a local CSV sample in the browser and get measured findings with a preparation checklist. Publisher-hosted previews, domain-specific checks, and an independent recommendation audit remain open.
+A completed search explains its top choice or its closest unverified candidate with source links. An independent recommendation audit remains open.
+
+### Release B progress
+
+Researchers can check a local CSV sample in the browser and get measured findings and a preparation checklist. The comparison shows observed issues with denominators and distinguishes clean, dirty, and unassessed cases. Reports stay in the current search until removed, replaced, or reset. Shortlist JSON exports can carry aggregate counts and check times without copying CSVs or including filenames or column names.
+
+The next quality slice is to let researchers select one label column and inspect class counts and missing labels using the same local CSV sample. It needs no new service or dependency. Publisher-hosted previews and other task-specific checks remain optional follow-ups.
