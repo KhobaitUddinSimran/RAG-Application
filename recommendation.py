@@ -1,5 +1,6 @@
 """Explain shortlist decisions using only search results and their evidence."""
 from selector import tokens
+from discovery import canonical_topic, normalize_doi
 
 
 def evidence_reason(item, text, keys):
@@ -11,8 +12,9 @@ def topic_reason(item, brief):
     if not brief:
         return None
     identifiers = [item["id"], *(repo["id"] for repo in item.get("repositories", []))]
-    exact = brief.casefold()
-    if any(identifier.split(":", 1)[-1].casefold() == exact for identifier in identifiers):
+    exact = canonical_topic(brief).casefold()
+    doi = normalize_doi(exact)
+    if (doi and item.get("doi") == doi) or any(identifier.split(":", 1)[-1].casefold() == exact for identifier in identifiers):
         return {"text": "Matches the requested dataset identifier.",
                 "sources": [{"title": "Dataset record", "url": item["url"]}]}
     terms = set(tokens(brief))
@@ -84,6 +86,8 @@ def recommend(brief, filters, requirements, results):
     eligible = []
     near = []
     for item in results:
+        if item.get("discovery_lead"):
+            continue
         why = topic_reason(item, brief)
         decisions = assessments(item, requirements)
         limitation = blocker(item, decisions)

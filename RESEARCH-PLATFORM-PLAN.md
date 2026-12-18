@@ -120,4 +120,11 @@ A completed search explains its top choice or its closest unverified candidate w
 
 Researchers can check a local CSV sample in the browser and get measured findings and a preparation checklist. The comparison shows observed issues with denominators and distinguishes clean, dirty, and unassessed cases. Reports stay in the current search until removed, replaced, or reset. Shortlist JSON exports can carry aggregate counts and check times without copying CSVs or including filenames or column names.
 
-The next quality slice is to let researchers select one label column and inspect class counts and missing labels using the same local CSV sample. It needs no new service or dependency. Publisher-hosted previews and other task-specific checks remain optional follow-ups.
+Researchers can now select a label column for observed class counts, missing labels, proportions and class ratio. Publisher-hosted previews and other task-specific checks remain optional follow-ups.
+
+### Further implementation
+
+- Release A: Quick and Deep source presets, bounded page-two retrieval for Zenodo and DataCite, optional Gemini topic expansion and evidence-linked semantic reranking. More provider-specific pagination and expanded live relevance evaluation remain open.
+- Release C: exact DataCite DOI and Hugging Face dataset URL lookup, version metadata when declared, and an opt-in Brave web-search adapter for unverified leads. Publisher-page verification for arbitrary websites, file-level access/version inspection, and paper-to-data traversal remain open. Web search requires a separately configured provider key.
+- Release D: browser-local shortlist snapshot, decision notes, import and JSON export. No account or new dependency.
+- Release validation: keyless GitHub Actions workflow added. The broader held-out evaluation, independent claim audit, published demo and deployment remain open.

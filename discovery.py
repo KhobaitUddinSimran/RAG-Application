@@ -79,7 +79,24 @@ def normalize_doi(value):
     if not isinstance(value, str):
         return None
     doi = re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)", "", unquote(value.strip()), flags=re.I)
-    return doi.lower() if re.fullmatch(r"10\.\d{4,9}/[^\s]+", doi) else None
+    return doi.lower() if re.fullmatch(r"10\.\d{4,9}/[^\s]+", doi) and not (
+        {".", ".."} & set(doi.split("/"))
+    ) else None
+
+
+def canonical_topic(value):
+    doi = normalize_doi(value)
+    if doi:
+        return doi
+    try:
+        parts = urlsplit(value.strip())
+        if parts.scheme == "https" and parts.netloc == HOST and parts.path.startswith("/datasets/"):
+            repo = parts.path.removeprefix("/datasets/").rstrip("/")
+            if "/" in repo and REPO_ID.fullmatch(repo):
+                return repo
+    except ValueError:
+        pass
+    return value
 
 
 def make_candidate(identifier, name, publisher, url, doi, excerpt, evidence_title,
@@ -360,23 +377,25 @@ class DescriptionText(HTMLParser):
         self.parts.append(data)
 
 
-def discover_zenodo(brief, filters, get=fetch):
+def discover_zenodo(brief, filters, get=fetch, deep=False):
     source = {"name": "Zenodo", "status": "unavailable", "found": 0}
     if not brief:
         return [], {**source, "status": "skipped"}
     # Build provider syntax only from escaped literal words, never the raw brief.
     queries = [' '.join(f'"{term}"' for term in terms) for terms in dataset_queries(brief)]
 
-    def list_rows(query):
-        params = urlencode({"q": query, "type": "dataset", "size": 5})
+    def list_rows(query, page=1):
+        params = urlencode({"q": query, "type": "dataset", "size": 5, "page": page})
         return json.loads(get(f"{ZENODO}/api/records?{params}"))["hits"]["hits"]
 
     rows = search_listings(source, queries, list_rows)
     if not rows:
         return [], source
+    if deep and len(rows) == 5:
+        rows = extend_page(rows, source, list_rows)
 
     candidates = []
-    for row in rows[:5]:
+    for row in rows[:10 if deep else 5]:
         if not isinstance(row, dict) or type(row.get("id")) is not int or row["id"] < 1:
             continue
         metadata = row.get("metadata")
@@ -415,26 +434,61 @@ def discover_zenodo(brief, filters, get=fetch):
                     "The record declares open access and lists attached files.", page)
         refresh_checks(candidate, filters)
         candidates.append(candidate)
-    return candidates[:3], {**source, "status": "ok" if candidates else "empty", "found": len(candidates)}
+    return candidates[:8 if deep else 3], listing_status(source, candidates)
 
 
-def discover_datacite(brief, filters, get=fetch):
+def extend_page(rows, source, list_rows):
+    source["pages"] = [1, 2]
+    try:
+        extra = list_rows(source["queries"][-1], 2)
+        if not isinstance(extra, list):
+            raise ValueError("Invalid provider page.")
+        return rows + extra
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
+        source["status"] = "partial"
+        return rows
+
+
+def listing_status(source, candidates):
+    status = "partial" if source["status"] == "partial" else "ok" if candidates else "empty"
+    return {**source, "status": status, "found": len(candidates)}
+
+
+def discover_datacite(brief, filters, get=fetch, deep=False):
     source = {"name": "DataCite", "status": "unavailable", "found": 0}
     if not brief:
         return [], {**source, "status": "skipped"}
     queries = [" AND ".join(f'"{term}"' for term in terms[:4]) for terms in dataset_queries(brief)]
 
-    def list_rows(query):
+    def list_rows(query, page=1):
         params = urlencode({"query": query, "resource-type-id": "dataset",
-                            "sort": "relevance", "page[size]": 8})
+                            "sort": "relevance", "page[size]": 8, "page[number]": page})
         return json.loads(get(f"{DATACITE}/dois?{params}"))["data"]
 
-    rows = search_listings(source, queries, list_rows)
+    exact = normalize_doi(brief)
+    if exact:
+        source["queries"] = [exact]
+        try:
+            record = json.loads(get(f"{DATACITE}/dois/{quote(exact, safe='/')}"))["data"]
+            if not isinstance(record, dict):
+                raise ValueError("Invalid DOI record.")
+            if normalize_doi(record.get("attributes", {}).get("doi")) != exact:
+                return [], {**source, "status": "empty"}
+            if record["attributes"].get("types", {}).get("resourceTypeGeneral") != "Dataset":
+                return [], {**source, "status": "not_dataset"}
+            rows = [record]
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError) as error:
+            status = "empty" if isinstance(error, HTTPError) and error.code == 404 else failure_status(error)
+            return [], {**source, "status": status}
+    else:
+        rows = search_listings(source, queries, list_rows)
     if not rows:
         return [], source
+    if deep and not exact and len(rows) == 8:
+        rows = extend_page(rows, source, list_rows)
 
     candidates = []
-    for row in rows[:8]:
+    for row in rows[:16 if deep else 8]:
         metadata = row.get("attributes") if isinstance(row, dict) else None
         if not isinstance(metadata, dict):
             continue
@@ -461,6 +515,11 @@ def discover_datacite(brief, filters, get=fetch):
         page = "https://doi.org/" + quote(doi, safe="/")
         item = make_candidate(f"datacite:{doi}", title, "DataCite", page, doi, excerpt,
                               "DataCite abstract", page, filters, "No abstract was available in DataCite.")
+        version = metadata.get("version")
+        if isinstance(version, str) and version.strip():
+            item["version"] = version.strip()[:100]
+            item["evidence"]["version"] = {"title": "DataCite version declaration",
+                                           "text": "Version: " + item["version"], "url": page}
         rights = metadata.get("rightsList")
         if isinstance(rights, list) and len(rights) == 1 and isinstance(rights[0], dict):
             license_name = declared_license(rights[0].get("rightsIdentifier"))
@@ -469,7 +528,7 @@ def discover_datacite(brief, filters, get=fetch):
                         f"The DOI record declares {license_name}.", f"{DATACITE}/dois/" + quote(doi, safe="/"))
         refresh_checks(item, filters)
         candidates.append(item)
-    return candidates[:5], {**source, "status": "ok" if candidates else "empty", "found": len(candidates)}
+    return candidates[:12 if deep else 5], listing_status(source, candidates)
 
 
 def dataset_result(source, candidates, limit):
@@ -719,18 +778,80 @@ def merge_duplicates(candidates, filters=None):
 
 
 def online_providers():
-    return {
+    providers = {
         "Hugging Face": discover, "Zenodo": discover_zenodo, "DataCite": discover_datacite,
         "Data.europa.eu": discover_europa, "Kaggle": discover_kaggle,
         "GitHub": discover_github, "BigQuery": discover_bigquery,
     }
+    if os.getenv("BRAVE_SEARCH_API_KEY", "").strip():
+        providers["Web search"] = discover_web
+    return providers
 
 
-def provider_results(brief, filters, providers):
+def discover_web(brief, filters, get=None):
+    """Return unverified dataset leads from an explicitly enabled web index."""
+    source = {"name": "Web search", "status": "unavailable", "found": 0}
+    if get is None:
+        token = os.getenv("BRAVE_SEARCH_API_KEY", "").strip()
+        if not token:
+            return [], {**source, "status": "auth_required"}
+        get = lambda url: read_response(url, {"X-Subscription-Token": token})
+    words = dataset_search_terms(brief)
+    if not words:
+        return [], {**source, "status": "skipped"}
+    query = " ".join(words) + " dataset"
+    source["queries"] = [query]
+    params = urlencode({"q": query, "count": 6, "country": "ALL"})
+    try:
+        rows = json.loads(get("https://api.search.brave.com/res/v1/web/search?" + params)).get("web", {}).get("results", [])
+        if not isinstance(rows, list):
+            raise ValueError("Invalid web search response.")
+    except (OSError, ValueError, TypeError, AttributeError, RecursionError) as error:
+        return [], {**source, "status": failure_status(error)}
+    candidates = []
+    for row in rows[:6]:
+        if not isinstance(row, dict) or not isinstance(row.get("url"), str):
+            continue
+        url = row["url"]
+        try:
+            parts = urlsplit(url)
+            if parts.scheme not in ("https", "http") or not parts.hostname or parts.username or parts.password:
+                continue
+        except ValueError:
+            continue
+        title = description_excerpt(row.get("title"))
+        if not title:
+            continue
+        snippet = description_excerpt(row.get("description"))
+        item = make_candidate("web:" + url, title, "Web search", url, None, "",
+                              "", "", filters, snippet or "Open the publisher page to inspect this lead.")
+        item["discovery_lead"] = True
+        candidates.append(item)
+    return dataset_result(source, candidates, 6)
+
+
+def provider_results(brief, filters, providers, alternatives=(), deep=False):
     def run(name, provider):
         start = monotonic()
         try:
-            rows, status = provider(brief, filters)
+            if deep and provider in (discover_zenodo, discover_datacite):
+                rows, status = provider(brief, filters, deep=True)
+            else:
+                rows, status = provider(brief, filters)
+            if alternatives and status["status"] in ("ok", "empty", "partial") and (deep or not rows):
+                alternative = alternatives[0] if deep else alternatives[-1]
+                extra, extra_status = provider(alternative, filters)
+                unique = {item["id"]: item for item in rows}
+                for item in extra:
+                    unique.setdefault(item["id"], item)
+                rows = list(unique.values())
+                queries = status.get("queries", []) + extra_status.get("queries", [])
+                status = {**status, "queries": list(dict.fromkeys(queries)),
+                          "found": len(rows), "status": (
+                              "partial" if rows and extra_status["status"] not in ("ok", "empty")
+                              else "partial" if rows and status["status"] == "partial"
+                              else "ok" if rows else extra_status["status"]
+                          )}
         except Exception:
             logging.exception("Discovery provider failed: %s", name)
             rows, status = [], {"name": name, "found": 0, "status": "unavailable"}
@@ -749,16 +870,21 @@ def search_online(brief, filters, providers=None):
     return merge_duplicates(candidates, filters), [outcomes[name][1] for name in providers]
 
 
-def rank_shortlist(candidates, brief=""):
+def rank_shortlist(candidates, brief="", alternatives=()):
     """Prefer exact IDs and topical matches over provider or filter-only matches."""
     order = {"match": 0, "candidate": 1, "unknown": 2, "miss": 3}
     query = set(tokens(" ".join(dataset_search_terms(brief))))
+    for alternative in alternatives:
+        query.update(tokens(" ".join(dataset_search_terms(alternative))))
     exact = f"huggingface:{brief.strip().casefold()}"
+    doi = normalize_doi(brief)
 
     def key(item):
+        if item.get("discovery_lead"):
+            return 4, 0, 0, order[item["fit"]]
         repo_ids = [repo["id"] for repo in item.get("repositories", [])]
         identifiers = [item["id"], *repo_ids]
-        if any(identifier.casefold() == exact for identifier in identifiers):
+        if (doi and item.get("doi") == doi) or any(identifier.casefold() == exact for identifier in identifiers):
             return 0, 0, 0, order[item["fit"]]
         names = " ".join(identifier.rsplit("/", 1)[-1].split(":")[-1] for identifier in identifiers)
         title_hits = query.intersection(tokens(f'{item.get("name", "")} {names}'))

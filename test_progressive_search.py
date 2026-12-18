@@ -14,6 +14,22 @@ def candidate(identifier, provider, doi=None):
 
 
 class ProgressiveSearchTests(unittest.TestCase):
+    def test_ai_search_expands_terms_and_keeps_original_brief(self):
+        calls = []
+
+        def provider(topic, filters):
+            calls.append(topic)
+            return [candidate(topic, "Provider")], {"name": "Provider", "status": "ok", "found": 1}
+
+        with patch("app.llm.configured", return_value=True), patch(
+            "app.llm.suggest_topics", return_value=["player tracking", "player trajectories"]
+        ):
+            final = list(progressive_search("off-ball movement", {}, False, [],
+                                           {"Provider": provider}, ai_search=True, depth="deep"))[-1]
+        self.assertEqual(calls, ["player tracking", "player trajectories"])
+        self.assertEqual(final["search_plan"]["status"], "expanded")
+        self.assertEqual(len(final["results"]), 2)
+
     def test_online_topic_override_keeps_original_brief_for_review(self):
         filters = {"access": "Public download"}
 

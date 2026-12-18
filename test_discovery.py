@@ -14,6 +14,24 @@ from selector import search
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_datacite_deep_search_fetches_page_two_and_keeps_first_page_on_failure(self):
+        rows = [{"attributes": {"doi": f"10.1234/record-{index}", "types": {"resourceTypeGeneral": "Dataset"},
+                                "titles": [{"title": f"Weather {index}"}]}} for index in range(8)]
+        get = Mock(side_effect=[json.dumps({"data": rows}), TimeoutError()])
+        results, status = discover_datacite("weather", {}, get, deep=True)
+        self.assertEqual(len(results), 8)
+        self.assertEqual(status["status"], "partial")
+        self.assertEqual(status["pages"], [1, 2])
+        self.assertIn("page%5Bnumber%5D=2", get.call_args.args[0])
+
+    def test_datacite_exact_doi_rejects_non_dataset(self):
+        get = Mock(return_value=json.dumps({"data": {"attributes": {
+            "doi": "10.1234/article", "types": {"resourceTypeGeneral": "JournalArticle"}}}}))
+        results, status = discover_datacite("https://doi.org/10.1234/article", {}, get)
+        self.assertEqual(results, [])
+        self.assertEqual(status["status"], "not_dataset")
+        self.assertTrue(get.call_args.args[0].endswith("/dois/10.1234/article"))
+
     def test_europa_preserves_translated_metadata_and_license(self):
         rows = [{"id": "air-quality", "translation": {"en": {"title": "Air quality", "notes": "<p>Daily readings.</p>"}},
                  "license_id": "https://creativecommons.org/licenses/by/4.0/"}]

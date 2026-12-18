@@ -107,9 +107,17 @@ function datasetCard(item, hasBrief, provisional = false) {
   title.append(sourceLink(item.name, item.url));
   titleGroup.append(title, element("p", item.publisher, "publisher"));
   const fitLabels = { match: "Meets filters", miss: "Filter conflict", unknown: "Filter unverified", candidate: "Candidate" };
-  const fitLabel = item.fit === "match" && filterOnly(item, hasBrief) ? "Filter-only match" : fitLabels[item.fit];
+  const fitLabel = item.discovery_lead ? "Unverified web lead" :
+    item.fit === "match" && filterOnly(item, hasBrief) ? "Filter-only match" : fitLabels[item.fit];
   head.append(titleGroup, element("span", fitLabel, "badge " + item.fit));
   card.append(head, element("p", item.summary || item.evidence.overview.text, "overview"));
+  if (item.semantic_relevance) {
+    const { rating, evidence_id } = item.semantic_relevance;
+    const evidence = item.evidence[evidence_id];
+    const relevance = element("p", "AI topical assessment: " + rating + " · ", "metadata");
+    if (evidence) relevance.append(sourceLink(evidence.title, evidence.url));
+    card.append(relevance);
+  }
   if (item.repositories?.length > 1) {
     const mirrors = element("p", "Also indexed on ", "metadata");
     item.repositories.slice(1).forEach(({ name, url }, index) => {
@@ -211,8 +219,9 @@ qualityFile.addEventListener("change", async () => {
   try {
     const data = await file.arrayBuffer();
     if (currentQualityRead !== read || !qualityDialog.open) return;
-    const report = profileCsv(new TextDecoder("utf-8", { fatal: true }).decode(data));
-    sampleReports.set(candidateId, { fileName: file.name, checkedAt: new Date().toISOString(), report });
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(data);
+    const report = profileCsv(text);
+    sampleReports.set(candidateId, { fileName: file.name, checkedAt: new Date().toISOString(), report, file });
     qualityMessage.textContent = "";
     renderCsvReport();
     renderComparison();
@@ -256,6 +265,52 @@ function renderCsvReport() {
   }
   qualityReport.append(element("p", fileName + " · Checked " + new Date(checkedAt).toLocaleString(), "metadata"),
     summary, checks);
+  const labelPicker = element("label", "Inspect classification labels", "quality-picker");
+  const labelSelect = element("select");
+  labelSelect.append(new Option("Choose a column", ""));
+  report.columns.forEach((column, index) => {
+    labelSelect.append(new Option((index + 1) + ". " + column.name, String(index)));
+  });
+  const labelOutput = element("div");
+  labelPicker.append(labelSelect);
+  let labelRead;
+  labelSelect.addEventListener("change", async () => {
+    const read = {};
+    labelRead = read;
+    labelOutput.replaceChildren();
+    if (labelSelect.value === "") return;
+    const column = Number(labelSelect.value);
+    let labels;
+    try {
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(await sample.file.arrayBuffer());
+      if (labelRead !== read || !qualityDialog.open || !labelOutput.isConnected) return;
+      labels = profileLabels(text, column);
+    } catch {
+      if (labelRead === read && labelOutput.isConnected) {
+        labelOutput.append(element("p", "The sample could not be read again. Choose the CSV again.", "metadata"));
+      }
+      return;
+    }
+    const labeledRows = labels.validRows - labels.missing;
+    labelOutput.append(element("p", labels.classes.length + " distinct labels · " +
+      labels.missing + " of " + labels.validRows + " correctly shaped rows missing a label", "metadata"));
+    if (!labeledRows) return;
+    const list = element("ul", "", "evidence-list");
+    for (const [label, count] of labels.classes.slice(0, 20)) {
+      addEvidence(list, null, label, count + " of " + labeledRows + " labeled rows (" +
+        (100 * count / labeledRows).toFixed(1) + "%)", []);
+    }
+    labelOutput.append(list);
+    if (labels.classes.length > 20) {
+      labelOutput.append(element("p", "Showing the 20 most frequent labels only.", "metadata"));
+    }
+    if (labels.classes.length > 1) {
+      const ratio = labels.classes[0][1] / labels.classes.at(-1)[1];
+      labelOutput.append(element("p", "Largest to smallest observed class: " +
+        ratio.toFixed(1) + "×. Check whether this balance suits your task; these are sample counts.", "metadata"));
+    }
+  });
+  qualityReport.append(labelPicker, labelOutput);
   const blankColumns = report.columns.filter(column => column.blanks);
   if (blankColumns.length) {
     const columns = evidenceList("Columns with blank values");
@@ -425,12 +480,12 @@ loadMoreButton.addEventListener("click", () => {
   results.children[offset]?.querySelector("h3 a")?.focus();
 });
 
-exportButton.addEventListener("click", () => {
+function currentShortlist() {
   if (!completedSearch) return;
   const candidates = selected.size ? [...selected.values()] : completedSearch.results;
-  const { query, sources, warning, recommendation } = completedSearch;
-  const data = {
-    query, sources, warning, recommendation,
+  const { query, sources, warning, recommendation, search_plan } = completedSearch;
+  return {
+    query, sources, warning, recommendation, search_plan, saved_at: new Date().toISOString(),
     datasets: candidates.map(({ observations, ...dataset }) => {
       const sample = sampleReports.get(dataset.id);
       if (!sample) return dataset;
@@ -443,6 +498,9 @@ exportButton.addEventListener("click", () => {
       } };
     }),
   };
+}
+
+function downloadShortlist(data) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], {
     type: "application/json",
   }));
@@ -451,6 +509,119 @@ exportButton.addEventListener("click", () => {
   link.download = "dataset-scout-shortlist.json";
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+exportButton.addEventListener("click", () => {
+  const data = currentShortlist();
+  if (data) downloadShortlist(data);
+});
+
+const savedDialog = document.querySelector("#saved-shortlist");
+const savedStatus = document.querySelector("#saved-status");
+const savedItems = document.querySelector("#saved-items");
+const saveLocal = document.querySelector("#persist-shortlist");
+const exportSaved = document.querySelector("#export-saved");
+const deleteSaved = document.querySelector("#delete-saved");
+const STORAGE_KEY = "dataset-scout-shortlist-v1";
+let savedSnapshot;
+
+function validateShortlist(data) {
+  if (!data || typeof data.query?.brief !== "string" || !Array.isArray(data.datasets) ||
+      data.datasets.length > 200 || !data.datasets.every(item =>
+        typeof item?.id === "string" && typeof item.name === "string" && typeof item.url === "string")) {
+    throw new Error("Select a Dataset Scout shortlist JSON file.");
+  }
+  return data;
+}
+
+function renderSaved(snapshot) {
+  savedSnapshot = snapshot;
+  savedItems.replaceChildren();
+  saveLocal.hidden = exportSaved.hidden = !snapshot;
+  if (!snapshot) return;
+  savedItems.append(element("p", snapshot.query.brief, "overview"));
+  for (const item of snapshot.datasets) {
+    const card = element("div", "", "catalog-item");
+    const title = element("strong");
+    try {
+      const url = new URL(item.url);
+      if (!["https:", "http:"].includes(url.protocol)) throw new Error("Invalid link");
+      title.append(sourceLink(item.name, item.url));
+    } catch {
+      title.textContent = item.name;
+    }
+    const decision = element("label", "Decision", "quality-picker");
+    const select = element("select");
+    for (const value of ["Needs review", "Keep", "Exclude"]) select.append(new Option(value, value));
+    if (["Keep", "Exclude"].includes(item.decision)) select.value = item.decision;
+    select.addEventListener("change", () => { item.decision = select.value; });
+    decision.append(select);
+    const notes = element("label", "Research notes", "quality-picker");
+    const input = element("textarea");
+    input.rows = 2;
+    input.maxLength = 500;
+    input.value = typeof item.notes === "string" ? item.notes.slice(0, 500) : "";
+    input.addEventListener("input", () => { item.notes = input.value; });
+    notes.append(input);
+    card.append(title, decision, notes);
+    savedItems.append(card);
+  }
+}
+
+document.querySelector("#open-saved").addEventListener("click", () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    deleteSaved.hidden = !raw;
+    renderSaved(raw ? validateShortlist(JSON.parse(raw)) : null);
+    savedStatus.textContent = raw ? "Stored in this browser." : "No locally saved shortlist yet.";
+  } catch {
+    deleteSaved.hidden = false;
+    renderSaved(null);
+    savedStatus.textContent = "The saved shortlist could not be opened.";
+  }
+  savedDialog.showModal();
+});
+document.querySelector("#save-shortlist").addEventListener("click", () => {
+  renderSaved(currentShortlist());
+  savedStatus.textContent = "Review and choose Save locally to replace any previous local shortlist.";
+  deleteSaved.hidden = true;
+  savedDialog.showModal();
+});
+saveLocal.addEventListener("click", () => {
+  if (!savedSnapshot) return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(savedSnapshot));
+    savedStatus.textContent = "Shortlist saved in this browser.";
+    deleteSaved.hidden = false;
+  } catch {
+    savedStatus.textContent = "Local storage unavailable or full. Export the shortlist instead.";
+  }
+});
+exportSaved.addEventListener("click", () => {
+  if (savedSnapshot) downloadShortlist(savedSnapshot);
+});
+deleteSaved.addEventListener("click", () => {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    deleteSaved.hidden = true;
+    renderSaved(null);
+    savedStatus.textContent = "Local shortlist cleared.";
+  } catch {
+    savedStatus.textContent = "Local storage could not be cleared.";
+  }
+});
+document.querySelector("#import-shortlist").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  try {
+    if (file.size > 2 * 1024 * 1024) throw new Error("Choose a shortlist under 2 MiB.");
+    const snapshot = validateShortlist(JSON.parse(await file.text()));
+    if (!savedDialog.open) return;
+    renderSaved(snapshot);
+    savedStatus.textContent = "Shortlist opened. Choose Save locally to keep it in this browser.";
+  } catch (error) {
+    if (savedDialog.open) savedStatus.textContent = error.message;
+  }
 });
 
 function showNotice(message) {
@@ -463,7 +634,7 @@ function showCoverage(sources = []) {
     ok: "searched", empty: "no results", unavailable: "unavailable",
     rate_limited: "rate limited", skipped: "add a brief to search", partial: "partial results",
     timeout: "timed out", auth_required: "credentials needed", limited: "search limit reached",
-    searching: "searching",
+    searching: "searching", not_dataset: "record is not a dataset",
   };
   coverage.textContent = sources.map(source => {
     const found = source.found > 0 ? " (" + source.found + " found)" : "";
@@ -473,7 +644,8 @@ function showCoverage(sources = []) {
   sourceQueries.replaceChildren();
   for (const source of sources) {
     if (!source.queries?.length) continue;
-    addEvidence(sourceQueries, null, source.name, source.queries.join(" → "), []);
+    const pages = source.pages?.length ? " · Pages attempted: " + source.pages.join(", ") : "";
+    addEvidence(sourceQueries, null, source.name, source.queries.join(" → ") + pages, []);
   }
   searchQueries.hidden = !sourceQueries.childElementCount;
   if (!sources.length) searchQueries.open = false;
@@ -490,6 +662,7 @@ function resetResults() {
 
 let activeRequest;
 let suggestionRequest;
+let quickSources = [];
 const requirementEditor = document.querySelector("#ai-requirements");
 const suggestButton = document.querySelector("#suggest-requirements");
 const suggestionStatus = document.querySelector("#suggestion-status");
@@ -521,7 +694,9 @@ async function readSearchUpdates(response, onPreview) {
 function showSearchPreview(update, hasBrief) {
   showCoverage(update.sources);
   const pending = update.sources.filter(source => source.status === "searching").length;
-  const label = update.stage === "reviewing" ? "Reviewing results with AI…" :
+  const label = update.stage === "planning" ? "Planning search terms with AI…" :
+    update.stage === "reranking" ? "Checking topical relevance with AI…" :
+    update.stage === "reviewing" ? "Reviewing results with AI…" :
     pending ? pending + (pending === 1 ? " source still searching…" : " sources still searching…") : "Finalizing results…";
   count.textContent = label;
   announcement.textContent = label;
@@ -546,6 +721,13 @@ form.elements.use_ai.addEventListener("change", () => {
 });
 form.elements.search_online.addEventListener("change", () => {
   sourcePicker.hidden = !form.elements.search_online.checked || !onlineSources.childElementCount;
+});
+form.elements.depth.addEventListener("change", () => {
+  for (const checkbox of onlineSources.querySelectorAll("input")) {
+    if (checkbox.value !== "Web search") {
+      checkbox.checked = form.elements.depth.value === "deep" || quickSources.includes(checkbox.value);
+    }
+  }
 });
 
 suggestButton.addEventListener("click", async () => {
@@ -626,6 +808,10 @@ form.addEventListener("submit", async event => {
     const query = { brief: values.get("brief"), filters, use_ai: useAI, requirements, mode: online ? "online" : "catalog" };
     if (online && sources.length) query.sources = sources;
     if (online && searchTopic) query.search_topic = searchTopic;
+    if (online) {
+      query.depth = values.get("depth");
+      query.ai_search = values.has("ai_search");
+    }
     const response = await fetch(online ? "/api/search/stream" : "/api/search", {
       method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
       body: JSON.stringify(query),
@@ -725,6 +911,8 @@ async function loadCatalog() {
       for (const value of data.options[name]) form.elements[name].append(new Option(value, value));
     }
     form.elements.use_ai.disabled = !data.ai_available;
+    form.elements.ai_search.disabled = !data.ai_available;
+    quickSources = data.quick_sources || data.online_sources || [];
     aiStatus.textContent = data.ai_available ? "Sends your brief to Gemini when enabled" : "Available with a Gemini API key";
     for (const name of data.online_sources || []) {
       const label = element("label");
@@ -732,7 +920,7 @@ async function loadCatalog() {
       checkbox.type = "checkbox";
       checkbox.name = "online_source";
       checkbox.value = name;
-      checkbox.defaultChecked = true;
+      checkbox.defaultChecked = quickSources.includes(name);
       label.append(checkbox, name);
       onlineSources.append(label);
     }

@@ -13,7 +13,8 @@
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="/" aria-label="Dataset Scout home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Dataset Scout</a>
-      <button class="catalog-link" type="button" id="open-catalog" disabled>Browse catalog <span aria-hidden="true">↗</span></button>
+      <div><button class="catalog-link" type="button" id="open-saved">Saved shortlist</button>
+        <button class="catalog-link" type="button" id="open-catalog" disabled>Browse catalog <span aria-hidden="true">↗</span></button></div>
     </div>
   </header>
   <main class="wrap">
@@ -60,6 +61,13 @@
           </div>
           <details id="source-picker" hidden>
             <summary>Online sources and terms</summary>
+            <label class="search-topic">Search depth
+              <select name="depth">
+                <option value="quick">Quick · main sources</option>
+                <option value="deep">Deep · broader sources</option>
+              </select>
+            </label>
+            <label class="metadata"><input name="ai_search" type="checkbox" disabled> AI search terms (sends brief to Gemini)</label>
             <label class="search-topic">Online search terms (optional)
               <input name="search_topic" type="text" maxlength="160" placeholder="Use the project brief">
             </label>
@@ -93,6 +101,7 @@
         <div id="result-actions" class="result-actions" hidden>
           <p id="comparison-status" class="metadata" role="status"></p>
           <button id="export-results" class="text-button" type="button">Export all results as JSON</button>
+          <button id="save-shortlist" class="text-button" type="button">Save shortlist locally</button>
           <p id="export-sample-note" class="metadata" hidden>Export includes sample counts, but not CSV files, filenames, or column names.</p>
         </div>
         <div id="comparison" class="comparison" role="region" aria-label="Dataset comparison" tabindex="0" hidden></div>
@@ -120,6 +129,17 @@
     <p id="quality-message" class="metadata" role="status"></p>
     <div id="quality-report"></div>
     <button id="remove-quality" class="text-button" type="button" hidden>Remove sample report</button>
+  </dialog>
+  <dialog id="saved-shortlist" aria-labelledby="saved-heading">
+    <div class="dialog-heading"><h2 id="saved-heading">Saved shortlist</h2><form method="dialog"><button type="submit" class="text-button">Close</button></form></div>
+    <label class="quality-picker">Open shortlist JSON <input type="file" id="import-shortlist" accept=".json,application/json"></label>
+    <p id="saved-status" class="metadata" role="status"></p>
+    <div id="saved-items"></div>
+    <div class="card-actions">
+      <button id="persist-shortlist" class="text-button" type="button" hidden>Save locally</button>
+      <button id="export-saved" class="text-button" type="button" hidden>Export shortlist</button>
+      <button id="delete-saved" class="text-button" type="button" hidden>Clear local shortlist</button>
+    </div>
   </dialog>
   <dialog id="catalog">
     <div class="dialog-heading"><h2>Dataset catalog</h2><form method="dialog"><button type="submit" class="text-button">Close</button></form></div>

@@ -23,6 +23,7 @@ ASSETS = {
     "/favicon.ico": ("", ""),
 }
 ONLINE_SEARCH_SLOTS = BoundedSemaphore(3)
+QUICK_SOURCES = ("Hugging Face", "Zenodo", "DataCite")
 
 
 def review_results(brief, filters, use_ai, requirements, results, sources):
@@ -44,8 +45,14 @@ def review_results(brief, filters, use_ai, requirements, results, sources):
             "recommendation": recommend(brief, filters, requirements, reviewed)}
 
 
-def progressive_search(brief, filters, use_ai, requirements, providers, search_topic=""):
-    online_topic = search_topic or brief
+def progressive_search(brief, filters, use_ai, requirements, providers, search_topic="",
+                       ai_search=False, depth="quick"):
+    online_topic = discovery.canonical_topic(search_topic or brief)
+    exact_doi = discovery.normalize_doi(online_topic)
+    if exact_doi and "DataCite" in providers:
+        providers = {"DataCite": providers["DataCite"]}
+    elif "/" in online_topic and discovery.REPO_ID.fullmatch(online_topic) and "Hugging Face" in providers:
+        providers = {"Hugging Face": providers["Hugging Face"]}
     local = search(brief, filters)
     local_source = {"name": "Local catalog", "status": "ok", "found": len(local)}
     sources = {name: {"name": name, "status": "searching", "found": 0} for name in providers}
@@ -53,19 +60,41 @@ def progressive_search(brief, filters, use_ai, requirements, providers, search_t
     ranked = local
     coverage = [local_source, *sources.values()]
     yield {"stage": "searching", "sources": coverage, "results": ranked}
-    with closing(discovery.provider_results(online_topic, filters, providers)) as updates:
+    topics = [online_topic]
+    plan_status = "manual" if search_topic else "literal"
+    exact = exact_doi or ("/" in online_topic and discovery.REPO_ID.fullmatch(online_topic))
+    if ai_search and brief and not search_topic and not exact:
+        if llm.configured():
+            yield {"stage": "planning", "sources": coverage, "results": ranked}
+            suggestions = llm.suggest_topics(brief)
+            if suggestions:
+                topics = suggestions + [brief]
+                plan_status = "expanded"
+            else:
+                plan_status = "fallback"
+        else:
+            plan_status = "fallback"
+    search_plan = {"status": plan_status, "topics": topics, "depth": depth}
+    with closing(discovery.provider_results(topics[0], filters, providers,
+                                            alternatives=topics[1:], deep=depth == "deep")) as updates:
         for name, (items, status) in updates:
             completed[name] = items
             sources[name] = status
             # Merging attaches evidence to the first record. Keep provider outputs pristine.
             candidates = [item for provider in providers for item in completed.get(provider, [])]
             online = discovery.merge_duplicates(deepcopy(candidates), filters)
-            ranked = discovery.rank_shortlist(online + local, online_topic)
+            ranked = discovery.rank_shortlist(online + local, online_topic, alternatives=topics[0:2])
             coverage = [local_source, *sources.values()]
             yield {"stage": "searching", "sources": coverage, "results": ranked}
+    if plan_status == "expanded":
+        yield {"stage": "reranking", "sources": coverage, "results": ranked}
+        ranked = llm.semantic_rerank(brief, ranked)
     if use_ai and brief and llm.configured() and any(item["evidence"] for item in ranked):
         yield {"stage": "reviewing", "sources": coverage, "results": ranked}
-    yield {"stage": "complete", **review_results(brief, filters, use_ai, requirements, ranked, coverage)}
+    final = review_results(brief, filters, use_ai, requirements, ranked, coverage)
+    if plan_status == "fallback":
+        final["warning"] = "AI search planning unavailable; used the original brief. " + (final["warning"] or "")
+    yield {"stage": "complete", "search_plan": search_plan, **final}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -101,7 +130,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/catalog":
             return self.send_json(200, {"count": len(CATALOG), "options": OPTIONS,
                                         "datasets": CATALOG, "ai_available": llm.configured(),
-                                        "online_sources": list(discovery.online_providers())})
+                                        "online_sources": list(discovery.online_providers()),
+                                        "quick_sources": QUICK_SOURCES})
         if path not in ASSETS:
             return self.send_json(404, {"error": "Page not found."})
         name, content_type = ASSETS[path]
@@ -147,6 +177,10 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(search_topic, str) or len(search_topic) > 160:
                 raise ValueError("Keep online search terms within 160 characters.")
             search_topic = search_topic.strip()
+            ai_search = payload.get("ai_search", False)
+            depth = payload.get("depth", "quick")
+            if type(ai_search) is not bool or depth not in ("quick", "deep"):
+                raise ValueError("Choose Quick or Deep Search and a valid AI planning setting.")
             providers = discovery.online_providers()
             if mode == "online" and "sources" in payload:
                 names = payload["sources"]
@@ -155,20 +189,30 @@ class Handler(BaseHTTPRequestHandler):
                 ):
                     raise ValueError("Select at least one listed online source.")
                 providers = {name: provider for name, provider in providers.items() if name in names}
+            elif mode == "online" and "depth" in payload and depth == "quick":
+                providers = {name: provider for name, provider in providers.items() if name in QUICK_SOURCES}
+            elif mode == "online":
+                providers.pop("Web search", None)
         except (UnicodeError, json.JSONDecodeError, RecursionError):
             return self.send_json(400, {"error": "The search could not be read as JSON."})
         except ValueError as error:
             return self.send_json(400, {"error": str(error)})
 
-        if path == "/api/search/stream":
+        if mode == "online":
             if not ONLINE_SEARCH_SLOTS.acquire(blocking=False):
                 return self.send_json(429, {"error": "Online search is busy. Try again shortly."})
             try:
-                with closing(progressive_search(brief, filters, use_ai, requirements, providers, search_topic)) as updates:
-                    self.start_response(200, "application/x-ndjson; charset=utf-8")
-                    for update in updates:
-                        self.wfile.write(json.dumps(update).encode("utf-8") + b"\n")
-                        self.wfile.flush()
+                with closing(progressive_search(brief, filters, use_ai, requirements, providers,
+                                                search_topic, ai_search, depth)) as updates:
+                    if path == "/api/search/stream":
+                        self.start_response(200, "application/x-ndjson; charset=utf-8")
+                        for update in updates:
+                            self.wfile.write(json.dumps(update).encode("utf-8") + b"\n")
+                            self.wfile.flush()
+                    else:
+                        for final in updates:
+                            pass
+                        self.send_json(200, final)
             except (BrokenPipeError, ConnectionResetError):
                 pass
             finally:
@@ -177,11 +221,6 @@ class Handler(BaseHTTPRequestHandler):
 
         results = search(brief, filters)
         sources = [{"name": "Local catalog", "status": "ok", "found": len(results)}]
-        if mode == "online":
-            online_topic = search_topic or brief
-            online, online_sources = discovery.search_online(online_topic, filters, providers)
-            results = discovery.rank_shortlist(online + results, online_topic)
-            sources.extend(online_sources)
         self.send_json(200, review_results(brief, filters, use_ai, requirements, results, sources))
 
 

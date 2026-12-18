@@ -91,3 +91,22 @@ function profileCsv(text) {
     hasIssues: Boolean(wrongWidth || duplicates || blankCells || missingHeaders || duplicateHeaders),
   };
 }
+
+function profileLabels(text, columnIndex) {
+  const [header, ...records] = csvRows(text, SAMPLE_ROWS + 2);
+  if (!header || !Number.isInteger(columnIndex) || columnIndex < 0 || columnIndex >= header.length) {
+    throw new Error("Choose a valid label column.");
+  }
+  const counts = new Map();
+  let missing = 0;
+  let validRows = 0;
+  for (const row of records.slice(0, SAMPLE_ROWS)) {
+    if (row.length !== header.length) continue;
+    validRows++;
+    const label = row[columnIndex].trim();
+    if (!label) missing++;
+    else counts.set(label, (counts.get(label) || 0) + 1);
+  }
+  const classes = [...counts].sort((a, b) => b[1] - a[1]);
+  return {validRows, missing, classes};
+}
