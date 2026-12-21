@@ -125,6 +125,6 @@ Researchers can now select a label column for observed class counts, missing lab
 ### Further implementation
 
 - Release A: Quick and Deep source presets, bounded page-two retrieval for Zenodo and DataCite, optional Gemini topic expansion and evidence-linked semantic reranking. More provider-specific pagination and expanded live relevance evaluation remain open.
-- Release C: exact DataCite DOI and Hugging Face dataset URL lookup, version metadata when declared, and an opt-in Brave web-search adapter for unverified leads. Publisher-page verification for arbitrary websites, file-level access/version inspection, and paper-to-data traversal remain open. Web search requires a separately configured provider key.
+- Release C: exact DataCite DOI, Zenodo record URL and Hugging Face dataset URL lookup; version metadata when declared; bounded publisher file listings from Zenodo and Hugging Face with sizes and access declarations; and an opt-in Brave web-search adapter for unverified leads. File downloads remain untested, and publisher-page verification for arbitrary websites and paper-to-data traversal remain open. Web search requires a separately configured provider key.
 - Release D: browser-local shortlist snapshot, decision notes, import and JSON export. No account or new dependency.
 - Release validation: keyless GitHub Actions workflow added. The broader held-out evaluation, independent claim audit, published demo and deployment remain open.

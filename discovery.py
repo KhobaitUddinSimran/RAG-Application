@@ -1,6 +1,7 @@
 """Bounded public dataset discovery across research and data repositories."""
 from base64 import b64decode
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
 from functools import lru_cache
 from html.parser import HTMLParser
 import json
@@ -97,6 +98,30 @@ def canonical_topic(value):
     except ValueError:
         pass
     return value
+
+
+def zenodo_record_id(value):
+    match = re.fullmatch(r"https://zenodo\.org/records?/(\d{1,18})/?", value.strip())
+    return int(match[1]) if match and int(match[1]) > 0 else None
+
+
+def publisher_manifest(candidate, version, files, name_key, access):
+    """Retain a bounded publisher listing; this does not test a download."""
+    listed = {}
+    if isinstance(files, list):
+        for file in files:
+            name = file.get(name_key) if isinstance(file, dict) else None
+            if not isinstance(name, str) or not name.strip():
+                continue
+            size = file.get("size")
+            listed.setdefault(name, {"name": name, "bytes": size if type(size) is int and size >= 0 else None})
+    candidate.setdefault("publisher_records", []).append({
+        "publisher": candidate["publisher"], "url": candidate["url"],
+        "version": version[:100] if isinstance(version, str) and version.strip() else None,
+        "access": access, "observed_at": datetime.now(timezone.utc).isoformat(),
+        "file_count": len(listed) if isinstance(files, list) else None,
+        "files": list(listed.values())[:20],
+    })
 
 
 def make_candidate(identifier, name, publisher, url, doi, excerpt, evidence_title,
@@ -200,6 +225,13 @@ def hub_observations(candidate, details, card_url):
     ):
         observe(candidate, "access", "Public download", "Hub access metadata",
                 "The repository is public and ungated and lists data files.", candidate["url"])
+    revision = details.get("sha")
+    if not isinstance(revision, str) or not REVISION.fullmatch(revision):
+        revision = None
+    access = ("Publisher approval needed" if gated is True or gated in ("auto", "manual")
+              else "Public repository; file downloads not tested" if gated is False and details.get("private") is False
+              else "Unverified")
+    publisher_manifest(candidate, revision, files, "rfilename", access)
     info = card.get("dataset_info")
     if isinstance(info, list) and len(info) == 1:
         info = info[0]
@@ -388,7 +420,21 @@ def discover_zenodo(brief, filters, get=fetch, deep=False):
         params = urlencode({"q": query, "type": "dataset", "size": 5, "page": page})
         return json.loads(get(f"{ZENODO}/api/records?{params}"))["hits"]["hits"]
 
-    rows = search_listings(source, queries, list_rows)
+    exact = zenodo_record_id(brief)
+    if exact:
+        source["queries"] = [brief]
+        try:
+            row = json.loads(get(f"{ZENODO}/api/records/{exact}"))
+            if not isinstance(row, dict) or row.get("id") != exact:
+                return [], source
+            if row.get("metadata", {}).get("resource_type", {}).get("type") != "dataset":
+                return [], {**source, "status": "not_dataset"}
+            rows = [row]
+        except (OSError, ValueError, TypeError, AttributeError, RecursionError) as error:
+            status = "empty" if isinstance(error, HTTPError) and error.code == 404 else failure_status(error)
+            return [], {**source, "status": status}
+    else:
+        rows = search_listings(source, queries, list_rows)
     if not rows:
         return [], source
     if deep and len(rows) == 5:
@@ -429,9 +475,16 @@ def discover_zenodo(brief, filters, get=fetch, deep=False):
             observe(candidate, "access", f"{access.capitalize()} access", "Zenodo access metadata",
                     f"The record declares {access} access.", page)
         files = row.get("files")
-        if access == "open" and isinstance(files, list) and files:
+        if access == "open" and isinstance(files, list) and any(
+            isinstance(file, dict) and isinstance(file.get("key"), str) and file["key"].strip()
+            for file in files
+        ):
             observe(candidate, "access", "Public download", "Zenodo access metadata",
                     "The record declares open access and lists attached files.", page)
+        publisher_manifest(candidate, metadata.get("version"), files, "key",
+                           {"open": "Open according to record; file downloads not tested",
+                            "restricted": "Publisher approval needed", "closed": "Restricted",
+                            "embargoed": "Embargoed"}.get(access, "Unverified"))
         refresh_checks(candidate, filters)
         candidates.append(candidate)
     return candidates[:8 if deep else 3], listing_status(source, candidates)
@@ -520,6 +573,7 @@ def discover_datacite(brief, filters, get=fetch, deep=False):
             item["version"] = version.strip()[:100]
             item["evidence"]["version"] = {"title": "DataCite version declaration",
                                            "text": "Version: " + item["version"], "url": page}
+        publisher_manifest(item, version, None, "key", "Unverified")
         rights = metadata.get("rightsList")
         if isinstance(rights, list) and len(rights) == 1 and isinstance(rights[0], dict):
             license_name = declared_license(rights[0].get("rightsIdentifier"))
@@ -761,6 +815,12 @@ def merge_duplicates(candidates, filters=None):
         first = unique[key]
         first["repositories"].extend(source for source in candidate["repositories"]
                                      if source not in first["repositories"])
+        if candidate.get("publisher_records"):
+            records = first.setdefault("publisher_records", [])
+            records.extend(record for record in candidate["publisher_records"] if not any(
+                existing["url"] == record["url"] and existing["version"] == record["version"]
+                for existing in records
+            ))
         for field, observations in candidate["observations"].items():
             for value, evidence_id in observations:
                 record = candidate["evidence"][evidence_id]
@@ -878,13 +938,15 @@ def rank_shortlist(candidates, brief="", alternatives=()):
         query.update(tokens(" ".join(dataset_search_terms(alternative))))
     exact = f"huggingface:{brief.strip().casefold()}"
     doi = normalize_doi(brief)
+    zenodo = zenodo_record_id(brief)
 
     def key(item):
         if item.get("discovery_lead"):
             return 4, 0, 0, order[item["fit"]]
         repo_ids = [repo["id"] for repo in item.get("repositories", [])]
         identifiers = [item["id"], *repo_ids]
-        if (doi and item.get("doi") == doi) or any(identifier.casefold() == exact for identifier in identifiers):
+        if ((doi and item.get("doi") == doi) or (zenodo and f"zenodo:{zenodo}" in identifiers)
+                or any(identifier.casefold() == exact for identifier in identifiers)):
             return 0, 0, 0, order[item["fit"]]
         names = " ".join(identifier.rsplit("/", 1)[-1].split(":")[-1] for identifier in identifiers)
         title_hits = query.intersection(tokens(f'{item.get("name", "")} {names}'))

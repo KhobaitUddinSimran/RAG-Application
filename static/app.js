@@ -129,6 +129,31 @@ function datasetCard(item, hasBrief, provisional = false) {
   const size = item.samples === null ? "Size unverified" : item.samples.toLocaleString("en-US") + " examples";
   card.append(element("p", [item.modality || "Modality unverified", size, item.license || "License unverified",
     item.access || "Access unverified"].join(" · "), "metadata"));
+  if (item.publisher_records?.length) {
+    const records = element("details");
+    records.append(element("summary", "Publisher files and versions"));
+    for (const record of item.publisher_records) {
+      const heading = element("p");
+      heading.append(sourceLink(record.publisher + " record", record.url));
+      records.append(heading, element("p", "Version: " + (record.version || "Not declared") +
+        " · " + record.access, "metadata"));
+      records.append(element("p", record.file_count === null
+        ? "File listing unavailable"
+        : "Showing " + record.files.length + " of " + record.file_count + " named files", "metadata"));
+      if (record.observed_at) records.append(element("p", "Metadata observed: " +
+        new Date(record.observed_at).toLocaleString(), "metadata"));
+      if (record.files.length) {
+        const files = element("ul", "", "evidence-list");
+        for (const file of record.files) {
+          addEvidence(files, null, file.name, file.bytes === null ? "Size not declared" :
+            file.bytes.toLocaleString("en-US") + " bytes", []);
+        }
+        records.append(files);
+      }
+    }
+    records.append(element("p", "Publisher metadata only. File contents and download success have not been tested.", "metadata"));
+    card.append(records);
+  }
   if (item.keyword_hits.length) {
     card.append(element("p", "Brief keywords · " + item.keyword_hits.join(", "), "metadata"));
   } else if (hasBrief && !item.summary) {

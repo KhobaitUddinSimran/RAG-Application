@@ -14,6 +14,30 @@ from selector import search
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_exact_zenodo_record_exposes_version_and_files_without_downloading(self):
+        fixture = {"id": 123, "metadata": {
+            "title": "Weather measurements", "resource_type": {"type": "dataset"},
+            "version": "2.1", "access_right": "restricted"},
+            "files": [{"key": "observations.csv", "size": 1024}, {"key": "README.txt"}]}
+        get = Mock(return_value=json.dumps(fixture))
+        items, status = discover_zenodo("https://zenodo.org/records/123", {}, get)
+        self.assertEqual(status["status"], "ok")
+        record, = items[0]["publisher_records"]
+        self.assertEqual((record["version"], record["access"], record["file_count"]),
+                         ("2.1", "Publisher approval needed", 2))
+        self.assertEqual(record["files"], [{"name": "observations.csv", "bytes": 1024},
+                                          {"name": "README.txt", "bytes": None}])
+        get.assert_called_once_with("https://zenodo.org/api/records/123")
+
+    def test_zenodo_empty_file_metadata_is_not_public_download_evidence(self):
+        fixture = {"hits": {"hits": [{"id": 123, "metadata": {
+            "title": "Weather", "resource_type": {"type": "dataset"}, "access_right": "open"},
+            "files": [{}]}]}}
+        items, _ = discover_zenodo("weather", {"access": "Public download"},
+                                   Mock(return_value=json.dumps(fixture)))
+        self.assertIsNone(items[0]["access"])
+        self.assertEqual(items[0]["publisher_records"][0]["file_count"], 0)
+
     def test_datacite_deep_search_fetches_page_two_and_keeps_first_page_on_failure(self):
         rows = [{"attributes": {"doi": f"10.1234/record-{index}", "types": {"resourceTypeGeneral": "Dataset"},
                                 "titles": [{"title": f"Weather {index}"}]}} for index in range(8)]

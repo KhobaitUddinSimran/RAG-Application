@@ -49,8 +49,11 @@ def progressive_search(brief, filters, use_ai, requirements, providers, search_t
                        ai_search=False, depth="quick"):
     online_topic = discovery.canonical_topic(search_topic or brief)
     exact_doi = discovery.normalize_doi(online_topic)
+    exact_zenodo = discovery.zenodo_record_id(online_topic)
     if exact_doi and "DataCite" in providers:
         providers = {"DataCite": providers["DataCite"]}
+    elif exact_zenodo and "Zenodo" in providers:
+        providers = {"Zenodo": providers["Zenodo"]}
     elif "/" in online_topic and discovery.REPO_ID.fullmatch(online_topic) and "Hugging Face" in providers:
         providers = {"Hugging Face": providers["Hugging Face"]}
     local = search(brief, filters)
@@ -62,7 +65,7 @@ def progressive_search(brief, filters, use_ai, requirements, providers, search_t
     yield {"stage": "searching", "sources": coverage, "results": ranked}
     topics = [online_topic]
     plan_status = "manual" if search_topic else "literal"
-    exact = exact_doi or ("/" in online_topic and discovery.REPO_ID.fullmatch(online_topic))
+    exact = exact_doi or exact_zenodo or ("/" in online_topic and discovery.REPO_ID.fullmatch(online_topic))
     if ai_search and brief and not search_topic and not exact:
         if llm.configured():
             yield {"stage": "planning", "sources": coverage, "results": ranked}
