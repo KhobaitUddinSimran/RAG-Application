@@ -89,9 +89,10 @@ function addEvidence(list, status, title, detail, sources) {
   if (status) line.append(element("span", labels[status], "badge " + status));
   line.append(element("strong", title));
   if (detail) line.append(element("p", detail));
-  for (const [index, source] of sources.entries()) {
-    if (index) line.append(" · ");
-    line.append(sourceLink(source.title, source.url));
+  if (sources.length) {
+    const links = element("div", "", "evidence-source-links");
+    for (const source of sources) links.append(sourceLink(source.title, source.url));
+    line.append(links);
   }
   list.append(line);
 }
@@ -111,7 +112,7 @@ function datasetCard(item, hasBrief, provisional = false) {
   const fitLabel = item.discovery_lead ? "Unverified web lead" :
     item.fit === "match" && filterOnly(item, hasBrief) ? "Filter-only match" : fitLabels[item.fit];
   head.append(titleGroup, element("span", fitLabel, "badge " + item.fit));
-  card.append(head, element("p", item.summary || item.evidence.overview.text, "overview"));
+  card.append(head, element("p", item.summary || item.evidence.overview?.text || "No description was provided.", "overview"));
   if (item.semantic_relevance) {
     const { rating, evidence_id } = item.semantic_relevance;
     const evidence = item.evidence[evidence_id];
@@ -130,9 +131,15 @@ function datasetCard(item, hasBrief, provisional = false) {
     });
     card.append(mirrors);
   }
-  const size = item.samples === null ? "Size unverified" : item.samples.toLocaleString("en-US") + " examples";
-  card.append(element("p", [item.modality || "Modality unverified", size, item.license || "License unverified",
-    item.access || "Access unverified"].join(" · "), "metadata"));
+  const size = item.samples === null ? "Unverified" : item.samples.toLocaleString("en-US");
+  const facts = element("dl", "", "result-facts");
+  for (const [label, value] of [["Modality", item.modality], ["Examples", size],
+    ["License", item.license], ["Access", item.access]]) {
+    const pair = element("div");
+    pair.append(element("dt", label), element("dd", value || "Unverified"));
+    facts.append(pair);
+  }
+  card.append(facts);
   if (item.publisher_records?.length) {
     const records = element("details");
     records.append(element("summary", "Publisher files and versions"));
@@ -141,9 +148,12 @@ function datasetCard(item, hasBrief, provisional = false) {
       heading.append(sourceLink(record.publisher + " record", record.url));
       records.append(heading, element("p", "Version: " + (record.version || "Not declared") +
         " · " + record.access, "metadata"));
+      if (record.collection) records.append(element("p", "Indexed collection: " + record.collection, "metadata"));
       records.append(element("p", record.file_count === null
         ? "File listing unavailable"
-        : "Showing " + record.files.length + " of " + record.file_count + " named files", "metadata"));
+        : record.files.length === 0 && record.file_count > 0
+          ? record.file_count + " files reported; names not retrieved"
+          : "Showing " + record.files.length + " of " + record.file_count + " named files", "metadata"));
       if (record.observed_at) records.append(element("p", "Metadata observed: " +
         new Date(record.observed_at).toLocaleString(), "metadata"));
       if (record.files.length) {
@@ -151,6 +161,7 @@ function datasetCard(item, hasBrief, provisional = false) {
         for (const file of record.files) {
           addEvidence(files, null, file.name, file.bytes === null ? "Size not declared" :
             file.bytes.toLocaleString("en-US") + " bytes", []);
+          if (file.access) files.lastElementChild.append(element("p", file.access, "metadata"));
           if (!provisional && (record.publisher === "Zenodo" ||
               (record.publisher === "Hugging Face" && /^[a-f0-9]{40}$/.test(record.version || "")))) {
             const row = files.lastElementChild;
@@ -198,7 +209,7 @@ function datasetCard(item, hasBrief, provisional = false) {
     }
     card.append(checks.section);
   }
-  if (item.review.length) {
+  if (item.review?.length) {
     const review = evidenceList("AI brief review · " + item.review.length);
     review.section.open = true;
     for (const criterion of item.review) {
@@ -498,6 +509,7 @@ function renderRecommendation(data) {
       ? "The closest candidate has a requirement that failed or could not be verified."
       : "There was not enough evidence to recommend a relevant dataset."));
   }
+  const options = element("div", "", "recommendation-options");
   for (const [heading, candidate] of [["Why this dataset?", data.choice],
     [data.choice ? "Alternative" : "Closest candidate", data.alternative]]) {
     if (!candidate) continue;
@@ -508,8 +520,11 @@ function renderRecommendation(data) {
       addEvidence(reasons, null, reason.text, null, reason.sources);
     }
     addEvidence(reasons, null, "What to check", candidate.trade_off.text, candidate.trade_off.sources);
-    recommendation.append(title, reasons);
+    const option = element("section", "", "recommendation-option");
+    option.append(title, reasons);
+    options.append(option);
   }
+  if (options.childElementCount) recommendation.append(options);
 }
 
 function showNextPage() {
@@ -848,6 +863,9 @@ form.elements.use_ai.addEventListener("change", () => {
 });
 form.elements.search_online.addEventListener("change", () => {
   sourcePicker.hidden = !form.elements.search_online.checked || !onlineSources.childElementCount;
+  document.querySelector("#search-scope-status").textContent = form.elements.search_online.checked
+    ? "Local catalog and selected online sources." : "Local catalog only.";
+  if (!sourcePicker.hidden) sourcePicker.open = true;
 });
 form.elements.depth.addEventListener("change", () => {
   for (const checkbox of onlineSources.querySelectorAll("input")) {
@@ -930,6 +948,9 @@ form.addEventListener("submit", async event => {
     : online ? "Searching dataset sources…" : "Searching the catalog…";
   announcement.textContent = loading;
   emptyState("Finding datasets", loading);
+  if (window.matchMedia("(max-width: 740px)").matches) {
+    document.querySelector(".back-to-brief").scrollIntoView({block: "start"});
+  }
 
   try {
     const query = { brief: values.get("brief"), filters, use_ai: useAI, requirements, mode: online ? "online" : "catalog" };
@@ -987,10 +1008,16 @@ form.addEventListener("submit", async event => {
         results.firstElementChild.append(searchOnline);
       }
     }
+    if (window.matchMedia("(max-width: 740px)").matches) {
+      document.querySelector(".back-to-brief").scrollIntoView({block: "start"});
+    }
   } catch (error) {
     if (controller.signal.aborted) return;
-    announcement.textContent = "The catalog server could not be reached.";
-    emptyState("Search unavailable", "Check that the local server is running and try again.");
+    console.error("Dataset search failed", error);
+    count.textContent = "Search interrupted";
+    showCoverage();
+    announcement.textContent = "The search could not be completed.";
+    emptyState("Search unavailable", "The search could not be completed. Try again.");
   } finally {
     if (activeRequest === controller) {
       activeRequest = null;
@@ -1008,6 +1035,7 @@ document.querySelector("#clear").addEventListener("click", () => {
   submit.disabled = false;
   cancelButton.hidden = true;
   form.reset();
+  document.querySelector("#search-scope-status").textContent = "Local catalog only.";
   requirementEditor.hidden = true;
   sourcePicker.hidden = true;
   sourcePicker.open = false;

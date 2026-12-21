@@ -10,7 +10,7 @@ import os
 import re
 from time import monotonic
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, unquote, urlencode, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from selector import STOPWORDS, requirement_checks, tokens
@@ -20,6 +20,7 @@ HOST = "huggingface.co"
 BASE = f"https://{HOST}"
 ZENODO = "https://zenodo.org"
 DATACITE = "https://api.datacite.org"
+DATAVERSE = "https://dataverse.harvard.edu"
 EUROPA = "https://data.europa.eu"
 KAGGLE = "https://www.kaggle.com"
 GITHUB = "https://api.github.com"
@@ -89,6 +90,9 @@ def canonical_topic(value):
     doi = normalize_doi(value)
     if doi:
         return doi
+    dataverse = dataverse_record_doi(value)
+    if dataverse:
+        return dataverse
     try:
         parts = urlsplit(value.strip())
         if parts.scheme == "https" and parts.netloc == HOST and parts.path.startswith("/datasets/"):
@@ -103,6 +107,16 @@ def canonical_topic(value):
 def zenodo_record_id(value):
     match = re.fullmatch(r"https://zenodo\.org/records?/(\d{1,18})/?", value.strip())
     return int(match[1]) if match and int(match[1]) > 0 else None
+
+
+def dataverse_record_doi(value):
+    try:
+        parts = urlsplit(value.strip())
+        if parts.scheme == "https" and parts.netloc == "dataverse.harvard.edu" and parts.path == "/dataset.xhtml":
+            return normalize_doi(parse_qs(parts.query).get("persistentId", [""])[0])
+    except ValueError:
+        pass
+    return None
 
 
 class NoFileRedirect(HTTPRedirectHandler):
@@ -165,7 +179,10 @@ def publisher_manifest(candidate, version, files, name_key, access):
             if not isinstance(name, str) or not name.strip():
                 continue
             size = file.get("size")
-            listed.setdefault(name, {"name": name, "bytes": size if type(size) is int and size >= 0 else None})
+            entry = {"name": name, "bytes": size if type(size) is int and size >= 0 else None}
+            if isinstance(file.get("access"), str):
+                entry["access"] = file["access"]
+            listed.setdefault(name, entry)
     candidate.setdefault("publisher_records", []).append({
         "publisher": candidate["publisher"], "url": candidate["url"],
         "version": version[:100] if isinstance(version, str) and version.strip() else None,
@@ -731,6 +748,143 @@ def description_excerpt(value):
     return text if len(text) <= 650 else text[:647].rstrip() + "…"
 
 
+def dataverse_page(doi):
+    return f"{DATAVERSE}/dataset.xhtml?" + urlencode({"persistentId": "doi:" + doi})
+
+
+def dataverse_version(major, minor):
+    return f"{major}.{minor}" if type(major) is int and major > 0 and type(minor) is int and minor >= 0 else None
+
+
+def dataverse_details(doi, filters, get):
+    params = urlencode({"persistentId": "doi:" + doi})
+    data = json.loads(get(f"{DATAVERSE}/api/datasets/:persistentId/?{params}"))["data"]
+    version = data["latestVersion"]
+    if (normalize_doi(version.get("datasetPersistentId")) != doi or version.get("versionState") != "RELEASED"):
+        raise ValueError("Dataverse did not return the requested published version.")
+    citation = version["metadataBlocks"]["citation"]["fields"]
+    fields = {field["typeName"]: field["value"] for field in citation if isinstance(field, dict)}
+    title = fields.get("title")
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("No published dataset title.")
+    descriptions = fields.get("dsDescription", [])
+    excerpt = description_excerpt(" ".join(
+        entry.get("dsDescriptionValue", {}).get("value", "") for entry in descriptions
+        if isinstance(entry, dict) and isinstance(entry.get("dsDescriptionValue", {}).get("value"), str)
+    )) if isinstance(descriptions, list) else ""
+    page = dataverse_page(doi)
+    item = make_candidate(f"dataverse:{doi}", title, "Harvard Dataverse", page, doi, excerpt,
+                          "Dataverse published description", page, filters, "No description was declared.")
+    authors = fields.get("author", [])
+    creators = [{"name": author.get("authorName", {}).get("value")} for author in authors
+                if isinstance(author, dict)] if isinstance(authors, list) else []
+    date = data.get("publicationDate")
+    citation_metadata(item, creators, int(date[:4]) if isinstance(date, str) and re.fullmatch(r"[0-9]{4}", date[:4]) else None)
+    license_data = version.get("license")
+    license_name = declared_license(license_data.get("rightsIdentifier")) if isinstance(license_data, dict) else None
+    if license_name:
+        observe(item, "license", license_name, "Dataverse published license",
+                f"The published dataset version declares {license_name}.", page)
+    rows = version.get("files")
+    files = []
+    restrictions = []
+    if isinstance(rows, list):
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            filename = row.get("label")
+            if not isinstance(filename, str) or not filename.strip():
+                continue
+            metadata = row.get("dataFile")
+            directory = row.get("directoryLabel")
+            name = f"{directory}/{filename}" if isinstance(directory, str) and directory else filename
+            restriction = row.get("restricted")
+            restrictions.append(restriction)
+            files.append({"name": name, "size": metadata.get("filesize") if isinstance(metadata, dict) else None,
+                          "access": "Restricted" if restriction is True else
+                                    "Unrestricted (publisher declaration)" if restriction is False else "Unverified"})
+    access = "Unverified"
+    if restrictions and len(restrictions) == len(rows):
+        if all(flag is False for flag in restrictions):
+            access = "All listed files declared unrestricted; downloads not tested"
+            observe(item, "access", "Public download", "Dataverse file access declarations",
+                    "All listed file metadata declares unrestricted access; download success is untested.", page)
+        elif all(flag is True for flag in restrictions):
+            access = "Restricted files"
+            observe(item, "access", "Restricted access", "Dataverse file access declarations",
+                    "All listed files are marked restricted.", page)
+        elif any(flag is True for flag in restrictions):
+            access = "Contains restricted files; inspect individual access declarations"
+    publisher_manifest(item, dataverse_version(version.get("versionNumber"), version.get("versionMinorNumber")),
+                       files if isinstance(rows, list) else None, "name", access)
+    refresh_checks(item, filters)
+    return item
+
+
+def discover_dataverse(brief, filters, get=fetch, deep=False):
+    source = {"name": "Harvard Dataverse", "status": "unavailable", "found": 0}
+    if not brief:
+        return [], {**source, "status": "skipped"}
+    exact = dataverse_record_doi(brief) or normalize_doi(brief)
+    if exact:
+        source["queries"] = [exact]
+        try:
+            return dataset_result(source, [dataverse_details(exact, filters, get)], 1)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError) as error:
+            status = "empty" if isinstance(error, HTTPError) and error.code == 404 else failure_status(error)
+            return [], {**source, "status": status}
+    queries = [" AND ".join(f'"{word}"' for word in terms[:4]) for terms in dataset_queries(brief)]
+
+    def list_rows(query, page=1):
+        params = urlencode({"q": query, "type": "dataset", "per_page": 5, "start": (page - 1) * 5})
+        return json.loads(get(f"{DATAVERSE}/api/search?{params}"))["data"]["items"]
+
+    rows = search_listings(source, queries, list_rows)
+    if not rows:
+        return [], source
+    if deep and len(rows) == 5:
+        rows = extend_page(rows, source, list_rows)
+    items = []
+    seen = set()
+    for row in rows[:10 if deep else 5]:
+        if not isinstance(row, dict) or row.get("type") != "dataset" or row.get("versionState") != "RELEASED":
+            continue
+        doi = normalize_doi(row.get("global_id"))
+        title = row.get("name")
+        if not doi or doi in seen or not isinstance(title, str) or not title.strip():
+            continue
+        seen.add(doi)
+        # Harvard's index also includes harvested records hosted elsewhere.
+        page = "https://doi.org/" + quote(doi, safe="/")
+        item = make_candidate(f"dataverse:{doi}", title, source["name"], page, doi,
+                              description_excerpt(row.get("description")), "Dataverse search listing", page,
+                              filters, "No description was available.")
+        publisher_manifest(item, dataverse_version(row.get("majorVersion"), row.get("minorVersion")),
+                           None, "name", "Unverified")
+        collection = row.get("name_of_dataverse")
+        if isinstance(collection, str) and collection.strip():
+            item["publisher_records"][0]["collection"] = collection[:200]
+        authors = row.get("authors")
+        if isinstance(authors, list):
+            citation_metadata(item, [{"name": author} for author in authors if isinstance(author, str)], None)
+        count = row.get("fileCount")
+        if type(count) is int and count >= 0:
+            item["publisher_records"][0]["file_count"] = count
+        items.append(item)
+    if deep:
+        # Harvested rows do not advertise a local published version. Keep their DOI
+        # links and do not request native file metadata from the indexing repository.
+        local_indexes = [index for index, item in enumerate(items)
+                         if item["publisher_records"][0]["version"]][:2]
+        for index in local_indexes:
+            item = items[index]
+            try:
+                items[index] = dataverse_details(item["doi"], filters, get)
+            except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+                source["status"] = "partial"
+    return items, listing_status(source, items)
+
+
 def discover_europa(brief, filters, get=fetch):
     source = {"name": "Data.europa.eu", "status": "unavailable", "found": 0}
     if not brief:
@@ -975,6 +1129,7 @@ def online_providers():
         "Hugging Face": discover, "Zenodo": discover_zenodo, "DataCite": discover_datacite,
         "Data.europa.eu": discover_europa, "Kaggle": discover_kaggle,
         "GitHub": discover_github, "BigQuery": discover_bigquery,
+        "Harvard Dataverse": discover_dataverse,
     }
     if os.getenv("BRAVE_SEARCH_API_KEY", "").strip():
         providers["Web search"] = discover_web
@@ -1027,7 +1182,7 @@ def provider_results(brief, filters, providers, alternatives=(), deep=False):
     def run(name, provider):
         start = monotonic()
         try:
-            if deep and provider in (discover, discover_zenodo, discover_datacite):
+            if deep and provider in (discover, discover_zenodo, discover_datacite, discover_dataverse):
                 rows, status = provider(brief, filters, deep=True)
             else:
                 rows, status = provider(brief, filters)

@@ -143,7 +143,7 @@ def search(brief, filters):
         result = {
             **{key: entry[key] for key in ("id", "name", "publisher", "url", "modality",
                                            "tasks", "samples", "access", "license")},
-            "checks": checks, "fit": fit, "evidence": evidence_for(entry),
+            "checks": checks, "fit": fit, "evidence": evidence_for(entry), "review": [],
             "keyword_hits": sorted(query.intersection(DOCUMENTS[entry["id"]])),
         }
         ranked.append(((score <= 0, failures > 0, unknowns > 0, -score, failures, entry["name"]), result))

@@ -40,6 +40,10 @@ python3 -m evaluation.benchmark --capture --cases evaluation/holdout_cases.json 
 
 Add `--deep` to measure Deep Search. The original frozen regression benchmark remains unchanged; `--check` makes deterministic requirement regressions fail in CI.
 
+### Harvard Dataverse source pilot
+
+A live comparison of bounded Deep Search listings on three diverse briefs found Harvard Dataverse contributed 10 additional DOI records for urban heat islands, seven for voter turnout surveys, and 10 for permafrost thaw measurements, relative to the same-query Zenodo and DataCite listings. These are query–DOI additions, not independently judged relevant hits. For example, the exact Urban Land Cover and Urban Heat Island Effect Database record returned a published version 3.0, CC0 declaration and five listed files. This pilot demonstrates incremental catalog coverage; independently judged contribution and download verification remain separate tasks.
+
 - [cases.json](cases.json) contains 20 briefs, including a no-match control, with 21 known query–target pairs across the 19 positive queries. The set combines direct lookup and paraphrased queries. IDs refer to specific index records. Other mirrors or relevant candidates can be unjudged.
 - [judgments.json](judgments.json) adds manually labeled retrieval negatives for five diagnostic queries. Judged precision@5 uses only labeled positions and is reported with judgment coverage. These queries were chosen for failure inspection after capture. **Known-target recall@10** uses the declared target set, and the all-query hit fraction at five is a lower bound on precision for this incomplete pool.
 - [criteria.json](criteria.json) defines expected deterministic verdicts from documented metadata. It covers 50 local criteria and two for the live Hugging Face MNIST record when that record is present. The CIFAR-10 test-split check is unverified because the local catalog lacks a structured split count. The runner checks whether returned source links exist for the cited evidence IDs. That is a linkage check, not a manual assessment of every cited page or model claim.

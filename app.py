@@ -52,7 +52,10 @@ def progressive_search(brief, filters, use_ai, requirements, providers, search_t
     online_topic = discovery.canonical_topic(search_topic or brief)
     exact_doi = discovery.normalize_doi(online_topic)
     exact_zenodo = discovery.zenodo_record_id(online_topic)
-    if exact_doi and "DataCite" in providers:
+    exact_dataverse = discovery.dataverse_record_doi(search_topic or brief)
+    if exact_dataverse and "Harvard Dataverse" in providers:
+        providers = {"Harvard Dataverse": providers["Harvard Dataverse"]}
+    elif exact_doi and "DataCite" in providers:
         providers = {"DataCite": providers["DataCite"]}
     elif exact_zenodo and "Zenodo" in providers:
         providers = {"Zenodo": providers["Zenodo"]}

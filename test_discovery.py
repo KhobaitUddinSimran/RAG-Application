@@ -7,13 +7,62 @@ from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlsplit
 
-from discovery import (discover, discover_bigquery, discover_datacite, discover_europa,
+from discovery import (discover, discover_bigquery, discover_datacite, discover_dataverse, discover_europa,
                        discover_github, discover_kaggle, discover_zenodo, merge_duplicates,
                        rank_shortlist, search_online, check_publisher_file, file_check_url)
 from selector import search
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_dataverse_search_preserves_published_doi_without_inventing_access(self):
+        rows = [
+            {"type": "dataset", "versionState": "RELEASED", "name": "Heat measurements",
+             "global_id": "doi:10.7910/DVN/EXAMPLE", "majorVersion": 2, "minorVersion": 0,
+             "fileCount": 4, "description": "<p>Temperature readings.</p>"},
+            {"type": "dataset", "versionState": "DRAFT", "name": "Draft", "global_id": "doi:10.7910/DVN/DRAFT"},
+        ]
+        get = Mock(return_value=json.dumps({"data": {"items": rows}}))
+        items, status = discover_dataverse("heat measurements", {"access": "Public download"}, get)
+        self.assertEqual(status["status"], "ok")
+        self.assertEqual([item["doi"] for item in items], ["10.7910/dvn/example"])
+        self.assertIsNone(items[0]["access"])
+        self.assertEqual(items[0]["publisher_records"][0]["file_count"], 4)
+        self.assertEqual(items[0]["fit"], "unknown")
+
+    def test_dataverse_exact_lookup_keeps_mixed_restrictions_separate(self):
+        doi = "10.7910/dvn/example"
+        version = {"datasetPersistentId": "doi:" + doi, "versionState": "RELEASED",
+                   "versionNumber": 3, "versionMinorNumber": 0,
+                   "license": {"rightsIdentifier": "CC0-1.0"},
+                   "metadataBlocks": {"citation": {"fields": [
+                       {"typeName": "title", "value": "Heat measurements"},
+                       {"typeName": "author", "value": [{"authorName": {"value": "Researcher"}}]}
+                   ]}}, "files": [
+                       {"label": "a.csv", "restricted": False, "dataFile": {"filesize": 10}},
+                       {"label": "b.csv", "restricted": True, "dataFile": {"filesize": 20}}]}
+        get = Mock(return_value=json.dumps({"data": {"latestVersion": version, "publicationDate": "2024-01-01"}}))
+        items, status = discover_dataverse(doi, {"access": "Public download"}, get)
+        self.assertEqual(status["status"], "ok")
+        item, = items
+        self.assertIsNone(item["access"])
+        self.assertEqual(item["license"], "CC0 1.0")
+        manifest = item["publisher_records"][0]
+        self.assertEqual(manifest["version"], "3.0")
+        self.assertEqual([file["access"] for file in manifest["files"]],
+                         ["Unrestricted (publisher declaration)", "Restricted"])
+        self.assertEqual(item["citation"]["creators"], ["Researcher"])
+
+    def test_harvested_dataverse_record_retains_external_doi_without_native_lookup(self):
+        row = {"type": "dataset", "versionState": "RELEASED", "name": "External dataset",
+               "global_id": "doi:10.5683/sp2/example", "fileCount": 17,
+               "name_of_dataverse": "Borealis Harvested Dataverse"}
+        get = Mock(return_value=json.dumps({"data": {"items": [row]}}))
+        items, status = discover_dataverse("permafrost data", {}, get, deep=True)
+        self.assertEqual(status["status"], "ok")
+        self.assertEqual(items[0]["url"], "https://doi.org/10.5683/sp2/example")
+        self.assertIsNone(items[0]["access"])
+        get.assert_called_once()
+
     def test_file_check_uses_only_fixed_publisher_paths(self):
         record = "https://huggingface.co/datasets/owner/repo"
         revision = "a" * 40
@@ -338,10 +387,10 @@ class DiscoveryTests(unittest.TestCase):
             mocked.enter_context(patch("discovery.discover", hub))
             mocked.enter_context(patch("discovery.discover_zenodo", zenodo))
             for adapter, name in (("datacite", "DataCite"), ("europa", "Data.europa.eu"), ("kaggle", "Kaggle"),
-                                  ("github", "GitHub"), ("bigquery", "BigQuery")):
+                                  ("github", "GitHub"), ("bigquery", "BigQuery"), ("dataverse", "Harvard Dataverse")):
                 mocked.enter_context(patch(f"discovery.discover_{adapter}", return_value=(
                     [], {"name": name, "status": "empty", "found": 0},
                 )))
             results, sources = search_online("example", {})
         self.assertEqual([item["id"] for item in results], ["huggingface:publisher/example"])
-        self.assertEqual([source["status"] for source in sources], ["ok", "timeout"] + ["empty"] * 5)
+        self.assertEqual([source["status"] for source in sources], ["ok", "timeout"] + ["empty"] * 6)

@@ -12,18 +12,17 @@
 <body>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="/" aria-label="Dataset Scout home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Dataset Scout</a>
-      <div><button class="catalog-link" type="button" id="open-saved">Saved shortlist</button>
-        <button class="catalog-link" type="button" id="open-catalog" disabled>Browse catalog <span aria-hidden="true">↗</span></button></div>
+      <a class="brand" href="/" aria-label="Dataset Scout home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Dataset <em>Scout</em></a>
+      <nav class="header-actions" aria-label="Research tools">
+        <button class="catalog-link" type="button" id="open-saved">Saved shortlist</button>
+        <button class="catalog-link" type="button" id="open-catalog" disabled>Browse catalog <span aria-hidden="true">↗</span></button>
+      </nav>
     </div>
   </header>
   <main class="wrap">
-    <section class="hero">
-      <div class="hero-copy">
-        <h1>Find the right dataset<br class="hero-break"> for your project.</h1>
-        <p>Describe what you want to build, check the constraints that matter, and trace each result back to its source.</p>
-      </div>
-      <div class="hero-art" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <section class="workspace-intro">
+      <h1>Find a dataset<span>.</span></h1>
+      <p>Search by research question, verify the source evidence, and build your shortlist.</p>
     </section>
     <div class="workspace">
       <section class="panel" aria-labelledby="brief-heading">
@@ -33,33 +32,21 @@
         </div>
         <form id="search-form">
           <label class="sr-only" for="brief">Describe your project</label>
-          <textarea id="brief" name="brief" rows="4" maxlength="1200" placeholder="I want to classify clothing images using a dataset with a predefined train and test split."></textarea>
+          <textarea id="brief" name="brief" rows="4" maxlength="1200" placeholder="Describe your research question, dataset name or DOI…"></textarea>
+          <div class="search-actions">
+            <button class="primary" id="submit" type="submit">Find datasets <span aria-hidden="true">→</span></button>
+            <button class="text-button" id="cancel-search" type="button" hidden>Cancel search</button>
+          </div>
           <div class="examples"><span>Try an example</span>
             <button type="button" data-example="vision">Clothing images</button>
             <button type="button" data-example="spam">SMS spam</button>
             <button type="button" data-example="forecast">Bike demand</button>
           </div>
-          <fieldset>
-            <legend>Required filters</legend>
-            <div class="filters">
-              <label>Modality<select id="modality" name="modality"><option value="">Any</option></select></label>
-              <label>Task<select id="task" name="task"><option value="">Any</option></select></label>
-              <label>Minimum examples<input name="minimum" type="number" min="1" max="1000000000" step="1" placeholder="No minimum"></label>
-              <label>Example count scope<select name="sample_scope">
-                <option value="total">Total examples</option>
-                <option value="train">Training split</option>
-                <option value="validation">Validation split</option>
-                <option value="test">Test split</option>
-              </select></label>
-              <label>License<select id="license" name="license"><option value="">Any</option></select></label>
-              <label>Access<select id="access" name="access"><option value="">Any</option></select></label>
-            </div>
-          </fieldset>
-          <div class="ai-setting">
+          <div class="ai-setting search-scope">
             <label><input name="search_online" type="checkbox"> Search online</label>
-            <span>Searches public dataset catalogs and GitHub using your brief</span>
+            <span id="search-scope-status">Local catalog only.</span>
           </div>
-          <details id="source-picker" hidden>
+          <details id="source-picker" open hidden>
             <summary>Online sources and terms</summary>
             <label class="search-topic">Search depth
               <select name="depth">
@@ -84,11 +71,26 @@
             <button id="suggest-requirements" class="text-button" type="button">Suggest from brief</button>
             <p id="suggestion-status" class="metadata" role="status"></p>
           </div>
-          <button class="primary" id="submit" type="submit">Find datasets <span aria-hidden="true">→</span></button>
-          <button class="text-button" id="cancel-search" type="button" hidden>Cancel search</button>
+          <fieldset>
+            <legend>Required filters</legend>
+            <div class="filters">
+              <label>Modality<select id="modality" name="modality"><option value="">Any</option></select></label>
+              <label>Task<select id="task" name="task"><option value="">Any</option></select></label>
+              <label>Minimum examples<input name="minimum" type="number" min="1" max="1000000000" step="1" placeholder="No minimum"></label>
+              <label>Example count scope<select name="sample_scope">
+                <option value="total">Total examples</option>
+                <option value="train">Training split</option>
+                <option value="validation">Validation split</option>
+                <option value="test">Test split</option>
+              </select></label>
+              <label>License<select id="license" name="license"><option value="">Any</option></select></label>
+              <label>Access<select id="access" name="access"><option value="">Any</option></select></label>
+            </div>
+          </fieldset>
         </form>
       </section>
       <section class="results" aria-labelledby="result-heading">
+        <a class="back-to-brief" href="#brief-heading">← Back to search</a>
         <div class="result-heading"><h2 id="result-heading">Results</h2><span id="result-count"></span></div>
         <p id="announcement" role="status" class="sr-only"></p>
         <p id="coverage" class="metadata" hidden></p>
@@ -97,23 +99,25 @@
           <ul id="source-queries" class="evidence-list"></ul>
         </details>
         <p id="notice" class="notice" hidden></p>
-        <section id="recommendation" class="recommendation" aria-label="Dataset recommendation" hidden></section>
         <div id="result-actions" class="result-actions" hidden>
           <p id="comparison-status" class="metadata" role="status"></p>
-          <button id="export-results" class="text-button" type="button">Export all results as JSON</button>
-          <label class="metadata">Export format <select id="export-format">
-            <option value="json">JSON</option><option value="report">Research report</option>
-            <option value="bib">BibTeX drafts</option><option value="apa">APA-style drafts</option>
-          </select></label>
-          <button id="save-shortlist" class="text-button" type="button">Save shortlist locally</button>
+          <div class="result-controls">
+            <button id="save-shortlist" class="text-button" type="button">Save shortlist</button>
+            <label class="export-control"><span class="sr-only">Export format</span><select id="export-format">
+              <option value="json">JSON</option><option value="report">Research report</option>
+              <option value="bib">BibTeX drafts</option><option value="apa">APA-style drafts</option>
+            </select></label>
+            <button id="export-results" class="text-button" type="button">Export all results</button>
+          </div>
           <p id="export-sample-note" class="metadata" hidden>JSON and reports include sample counts, but not CSV files, filenames, or column names.</p>
         </div>
         <div id="comparison" class="comparison" role="region" aria-label="Dataset comparison" tabindex="0" hidden></div>
+        <section id="recommendation" class="recommendation" aria-label="Dataset recommendation" hidden></section>
         <div id="results">
           <div class="empty">
             <span class="empty-mark" aria-hidden="true">⌕</span>
-            <h3>Your shortlist starts here</h3>
-            <p>Enter a brief or try an example to see dataset candidates and their evidence.</p>
+            <h3>No search yet</h3>
+            <p>Enter a research brief or select an example to see available datasets.</p>
           </div>
         </div>
         <button id="load-more" class="text-button" type="button" hidden>Load more results</button>
@@ -149,8 +153,8 @@
       <button id="delete-saved" class="text-button" type="button" hidden>Clear local shortlist</button>
     </div>
   </dialog>
-  <dialog id="catalog">
-    <div class="dialog-heading"><h2>Dataset catalog</h2><form method="dialog"><button type="submit" class="text-button">Close</button></form></div>
+  <dialog id="catalog" aria-labelledby="catalog-heading">
+    <div class="dialog-heading"><h2 id="catalog-heading">Dataset catalog</h2><form method="dialog"><button type="submit" class="text-button">Close</button></form></div>
     <div id="catalog-items"></div>
   </dialog>
 </body>

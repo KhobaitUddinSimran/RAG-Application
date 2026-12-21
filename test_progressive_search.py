@@ -14,6 +14,13 @@ def candidate(identifier, provider, doi=None):
 
 
 class ProgressiveSearchTests(unittest.TestCase):
+    def test_local_preview_has_renderable_empty_review_list(self):
+        brief = "Diabetic retinopathy retinal images classification"
+        with closing(progressive_search(brief, {}, False, [], {"Provider": lambda *_: ([], {})})) as updates:
+            preview = next(updates)
+        self.assertTrue(preview["results"])
+        self.assertTrue(all(item["review"] == [] for item in preview["results"]))
+
     def test_ai_search_expands_terms_and_keeps_original_brief(self):
         calls = []
 
