@@ -1,0 +1,402 @@
+[
+  {
+    "id": "holdout-emotion-exact",
+    "brief": "dair-ai/emotion",
+    "relevant": [
+      "huggingface:dair-ai/emotion"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-emotion-topic",
+    "brief": "English social media messages labeled with six emotions",
+    "relevant": [
+      "huggingface:dair-ai/emotion"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-rotten-tomatoes-exact",
+    "brief": "cornell-movie-review-data/rotten_tomatoes",
+    "relevant": [
+      "huggingface:cornell-movie-review-data/rotten_tomatoes"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-rotten-tomatoes-topic",
+    "brief": "positive negative movie review sentences",
+    "relevant": [
+      "huggingface:cornell-movie-review-data/rotten_tomatoes"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-gsm8k-exact",
+    "brief": "openai/gsm8k",
+    "relevant": [
+      "huggingface:openai/gsm8k"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-gsm8k-topic",
+    "brief": "grade school mathematical word problems with solutions",
+    "relevant": [
+      "huggingface:openai/gsm8k"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-mbpp-exact",
+    "brief": "google-research-datasets/mbpp",
+    "relevant": [
+      "huggingface:google-research-datasets/mbpp"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-mbpp-topic",
+    "brief": "short Python programming problems with tests",
+    "relevant": [
+      "huggingface:google-research-datasets/mbpp"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-spider-exact",
+    "brief": "xlangai/spider",
+    "relevant": [
+      "huggingface:xlangai/spider"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-spider-topic",
+    "brief": "natural language questions paired with SQL across databases",
+    "relevant": [
+      "huggingface:xlangai/spider"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-librispeech-exact",
+    "brief": "openslr/librispeech_asr",
+    "relevant": [
+      "huggingface:openslr/librispeech_asr"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-librispeech-topic",
+    "brief": "spoken English audiobook recordings with transcripts",
+    "relevant": [
+      "huggingface:openslr/librispeech_asr"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-voxpopuli-exact",
+    "brief": "facebook/voxpopuli",
+    "relevant": [
+      "huggingface:facebook/voxpopuli"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-voxpopuli-topic",
+    "brief": "multilingual European parliamentary speech recordings",
+    "relevant": [
+      "huggingface:facebook/voxpopuli"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-gigaspeech-exact",
+    "brief": "speechcolab/gigaspeech",
+    "relevant": [
+      "huggingface:speechcolab/gigaspeech"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-gigaspeech-topic",
+    "brief": "large English speech recognition corpus with transcripts",
+    "relevant": [
+      "huggingface:speechcolab/gigaspeech"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-food101-exact",
+    "brief": "ethz/food101",
+    "relevant": [
+      "huggingface:ethz/food101"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-food101-topic",
+    "brief": "images of one hundred and one food categories",
+    "relevant": [
+      "huggingface:ethz/food101"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-imagenet-exact",
+    "brief": "ILSVRC/imagenet-1k",
+    "relevant": [
+      "huggingface:ILSVRC/imagenet-1k"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-imagenet-topic",
+    "brief": "one thousand object recognition image categories",
+    "relevant": [
+      "huggingface:ILSVRC/imagenet-1k"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-butterflies-exact",
+    "brief": "huggan/smithsonian_butterflies_subset",
+    "relevant": [
+      "huggingface:huggan/smithsonian_butterflies_subset"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-butterflies-topic",
+    "brief": "Smithsonian butterfly specimen images",
+    "relevant": [
+      "huggingface:huggan/smithsonian_butterflies_subset"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-chest-xrays-exact",
+    "brief": "keremberke/chest-xray-classification",
+    "relevant": [
+      "huggingface:keremberke/chest-xray-classification"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-chest-xrays-topic",
+    "brief": "chest radiograph image classification",
+    "relevant": [
+      "huggingface:keremberke/chest-xray-classification"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-football-detection-exact",
+    "brief": "keremberke/football-object-detection",
+    "relevant": [
+      "huggingface:keremberke/football-object-detection"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-football-detection-topic",
+    "brief": "football video object detection annotations",
+    "relevant": [
+      "huggingface:keremberke/football-object-detection"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-multinli-exact",
+    "brief": "nyu-mll/multi_nli",
+    "relevant": [
+      "huggingface:nyu-mll/multi_nli"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-multinli-topic",
+    "brief": "textual entailment sentence pairs from multiple genres",
+    "relevant": [
+      "huggingface:nyu-mll/multi_nli"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-natural-questions-exact",
+    "brief": "google-research-datasets/natural_questions",
+    "relevant": [
+      "huggingface:google-research-datasets/natural_questions"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-natural-questions-topic",
+    "brief": "real Google search questions and Wikipedia answers",
+    "relevant": [
+      "huggingface:google-research-datasets/natural_questions"
+    ],
+    "sources": [
+      "Hugging Face"
+    ]
+  },
+  {
+    "id": "holdout-leukemia-exact",
+    "brief": "https://zenodo.org/records/7729080",
+    "relevant": [
+      "zenodo:7729080"
+    ],
+    "sources": [
+      "Zenodo"
+    ]
+  },
+  {
+    "id": "holdout-leukemia-topic",
+    "brief": "genome editing MLL AF4 leukemia processed data",
+    "relevant": [
+      "zenodo:7729080"
+    ],
+    "sources": [
+      "Zenodo"
+    ]
+  },
+  {
+    "id": "holdout-soccernet-exact",
+    "brief": "https://zenodo.org/records/7808511",
+    "relevant": [
+      "zenodo:7808511"
+    ],
+    "sources": [
+      "Zenodo"
+    ]
+  },
+  {
+    "id": "holdout-soccernet-topic",
+    "brief": "SoccerNet version 3 H250 dataset",
+    "relevant": [
+      "zenodo:7808511"
+    ],
+    "sources": [
+      "Zenodo"
+    ]
+  },
+  {
+    "id": "holdout-leuven-heat-exact",
+    "brief": "10.5281/zenodo.16966941",
+    "relevant": [
+      "datacite:10.5281/zenodo.16966941"
+    ],
+    "sources": [
+      "DataCite"
+    ]
+  },
+  {
+    "id": "holdout-leuven-heat-topic",
+    "brief": "urban temperature heat islands in Leuven",
+    "relevant": [
+      "datacite:10.5281/zenodo.16966941"
+    ],
+    "sources": [
+      "DataCite"
+    ]
+  },
+  {
+    "id": "holdout-alaska-carbon-exact",
+    "brief": "10.5066/p9aqooti",
+    "relevant": [
+      "datacite:10.5066/p9aqooti"
+    ],
+    "sources": [
+      "DataCite"
+    ]
+  },
+  {
+    "id": "holdout-alaska-carbon-topic",
+    "brief": "Alaska soil carbon storage effects from permafrost thaw",
+    "relevant": [
+      "datacite:10.5066/p9aqooti"
+    ],
+    "sources": [
+      "DataCite"
+    ]
+  },
+  {
+    "id": "holdout-paper-linked-exact",
+    "brief": "10.6084/m9.figshare.33455084",
+    "relevant": [
+      "datacite:10.6084/m9.figshare.33455084"
+    ],
+    "sources": [
+      "DataCite"
+    ]
+  },
+  {
+    "id": "holdout-paper-linked-topic",
+    "brief": "https://doi.org/10.1080/11287462.2026.2728769",
+    "relevant": [
+      "datacite:10.6084/m9.figshare.33455084"
+    ],
+    "sources": [
+      "DataCite"
+    ]
+  }
+]

@@ -5,6 +5,13 @@ from selector import search
 
 
 class RecommendationTests(unittest.TestCase):
+    def test_unrelated_ai_assessment_does_not_become_top_choice(self):
+        brief = "SMS spam"
+        item = search(brief, {})[0]
+        item["semantic_relevance"] = {"rating": "unrelated", "evidence_id": "overview"}
+        result = recommend(brief, {}, [], [item])
+        self.assertEqual(result["status"], "no_verified_match")
+
     def test_verified_choice_includes_evidence_and_a_close_alternative(self):
         filters = {"modality": "Image", "minimum": 50000}
         results = search("MNIST", filters)

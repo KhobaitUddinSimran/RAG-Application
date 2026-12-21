@@ -128,3 +128,11 @@ Researchers can now select a label column for observed class counts, missing lab
 - Release C: exact DataCite DOI, Zenodo record URL and Hugging Face dataset URL lookup; version metadata when declared; bounded publisher file listings from Zenodo and Hugging Face with sizes and access declarations; and an opt-in Brave web-search adapter for unverified leads. File downloads remain untested, and publisher-page verification for arbitrary websites and paper-to-data traversal remain open. Web search requires a separately configured provider key.
 - Release D: browser-local shortlist snapshot, decision notes, import and JSON export. No account or new dependency.
 - Release validation: keyless GitHub Actions workflow added. The broader held-out evaluation, independent claim audit, published demo and deployment remain open.
+
+### Research workflow improvements
+
+- Paper DOI lookup now searches DataCite for dataset records with explicitly matching declared relationships. The app verifies the relation on each returned record and does not interpret a reference as proof of usage.
+- User-initiated, header-only file endpoint checks cover Zenodo and pinned Hugging Face files. They distinguish a responsive endpoint, redirect, access rejection, and missing or hidden file without downloading content.
+- Quick search uses download-sorted Hugging Face listings. Deep Search can diversify its listing with a distinct keyword, and optional Gemini planning can suggest established dataset names as unverified retrieval hints.
+- JSON, human-readable reports and citation drafts can be exported for current and saved shortlists.
+- [Expanded evaluation](evaluation/README.md) adds 40 separate diagnostic briefs to the earlier 20. On the new set Deep Search retrieved 27/40 known targets, including 7/20 topic-style searches, versus 24/40 in the pre-change baseline. Independent claim judgments, general publisher-page verification, broader paper traversal, demo and deployment remain open.

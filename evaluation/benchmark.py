@@ -10,7 +10,7 @@ import platform
 import statistics
 from time import monotonic
 
-from discovery import fetch_cached, rank_shortlist, search_online
+from discovery import fetch_cached, online_providers, rank_shortlist, search_online
 from selector import CATALOG, evidence_for, requirement_checks, search
 
 
@@ -26,31 +26,42 @@ def catalog_digest():
     return hashlib.sha256(json.dumps(CATALOG, sort_keys=True).encode()).hexdigest()
 
 
-def capture(cases):
+def capture(cases, repeat=True, deep=False):
     snapshot = {
         "captured_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "runtime": f"{platform.python_version()} / {platform.system()} {platform.machine()}",
         "catalog_sha256": catalog_digest(),
         "queries_sha256": hashlib.sha256(json.dumps(cases, sort_keys=True).encode()).hexdigest(),
+        "depth": "deep" if deep else "quick",
         "runs": {},
     }
     for case in cases:
         # Start each query with an empty process cache so latency reflects cold requests.
         fetch_cached.cache_clear()
+        providers = None
+        if case.get("sources"):
+            available = online_providers()
+            providers = {name: available[name] for name in case["sources"]}
         start = monotonic()
-        results, sources = search_online(case["brief"], case.get("filters", {}))
+        results, sources = search_online(case["brief"], case.get("filters", {}), providers, deep=deep)
         elapsed = round((monotonic() - start) * 1000)
         cold_calls = fetch_cached.cache_info().misses
-        start = monotonic()
-        search_online(case["brief"], case.get("filters", {}))
-        replay_elapsed = round((monotonic() - start) * 1000)
-        replay_calls = fetch_cached.cache_info().misses - cold_calls
+        repeat_metrics = {}
+        if repeat:
+            start = monotonic()
+            search_online(case["brief"], case.get("filters", {}), providers, deep=deep)
+            repeat_metrics = {"repeat_elapsed_ms": round((monotonic() - start) * 1000),
+                              "repeat_fetch_calls": fetch_cached.cache_info().misses - cold_calls}
         snapshot["runs"][case["id"]] = {
             "elapsed_ms": elapsed, "fetch_calls": cold_calls,
-            "repeat_elapsed_ms": replay_elapsed, "repeat_fetch_calls": replay_calls,
+            **repeat_metrics,
             "sources": sources,
             "candidates": [
                 {key: item[key] for key in ("id", "url", "fit", "checks", "repositories")}
+                | {key: item[key] for key in ("name", "doi", "keyword_hits", "related_doi", "discovery_lead")
+                   if key in item}
+                | {"evidence": {key: value for key, value in item["evidence"].items()
+                                if key in ("overview", "doi_relationship")}}
                 | {"evidence_urls": {key: evidence["url"] for key, evidence in item["evidence"].items()
                                      if key not in ("overview", "alternate")}}
                 for item in results
@@ -209,12 +220,16 @@ def compare_captures(old, new):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--snapshot", type=Path, default=HERE / "snapshot.json")
+    parser.add_argument("--cases", type=Path, default=HERE / "cases.json")
     parser.add_argument("--capture", action="store_true")
+    parser.add_argument("--no-repeat", action="store_true", help="Skip the second live request per query.")
+    parser.add_argument("--deep", action="store_true", help="Use bounded Deep Search for live capture.")
+    parser.add_argument("--check", action="store_true", help="Fail on requirement-audit regressions.")
     parser.add_argument("--compare-to", type=Path, help="Compare candidate IDs with a previous capture.")
     args = parser.parse_args()
-    cases = load("cases.json")
+    cases = json.loads(args.cases.read_text(encoding="utf-8"))
     if args.capture:
-        snapshot = capture(cases)
+        snapshot = capture(cases, repeat=not args.no_repeat, deep=args.deep)
         args.snapshot.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     else:
         snapshot = json.loads(args.snapshot.read_text(encoding="utf-8"))
@@ -225,12 +240,16 @@ def main():
         parser.error("The query labels differ from the frozen snapshot.")
     runs = snapshot["runs"]
     report = {"captured_at": snapshot["captured_at"], "runtime": snapshot["runtime"],
+              "depth": snapshot.get("depth", "not recorded"),
               "retrieval": retrieval_report(cases, runs), "requirements": audit_requirements(runs),
               "reliability": reliability(runs)}
     if args.compare_to:
         other = json.loads(args.compare_to.read_text(encoding="utf-8"))
         report["candidate_drift"] = compare_captures(other, snapshot)
     print(json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False))
+    if args.check and (report["requirements"]["mistakes"] or report["requirements"]["false_full_matches"]
+                       or report["requirements"]["unavailable_audits"]):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 import discovery
 import llm
-from recommendation import recommend
+from recommendation import recommend, topic_reason
 from selector import CATALOG, OPTIONS, search, validate_request
 
 
@@ -40,7 +40,9 @@ def review_results(brief, filters, use_ai, requirements, results, sources):
             warning = "AI review was unavailable. Showing search results."
         elif len(reviews) < len(results):
             warning = "AI review was only available for some results."
-    reviewed = [{**item, "review": reviews.get(item["id"], [])} for item in results]
+    reviewed = [{**item, "review": reviews.get(item["id"], []),
+                 "weak_topic_match": bool(brief and not item.get("discovery_lead") and topic_reason(item, brief) is None)}
+                for item in results]
     return {"results": reviewed, "warning": warning, "sources": sources,
             "recommendation": recommend(brief, filters, requirements, reviewed)}
 
@@ -92,11 +94,16 @@ def progressive_search(brief, filters, use_ai, requirements, providers, search_t
     if plan_status == "expanded":
         yield {"stage": "reranking", "sources": coverage, "results": ranked}
         ranked = llm.semantic_rerank(brief, ranked)
+        search_plan["semantic_rerank"] = "applied" if any(
+            item.get("semantic_relevance") for item in ranked
+        ) else "not_applied"
     if use_ai and brief and llm.configured() and any(item["evidence"] for item in ranked):
         yield {"stage": "reviewing", "sources": coverage, "results": ranked}
     final = review_results(brief, filters, use_ai, requirements, ranked, coverage)
     if plan_status == "fallback":
         final["warning"] = "AI search planning unavailable; used the original brief. " + (final["warning"] or "")
+    elif search_plan.get("semantic_rerank") == "not_applied" and len(ranked) > 1:
+        final["warning"] = "AI topical reranking was not applied; showing deterministic ranking. " + (final["warning"] or "")
     yield {"stage": "complete", "search_plan": search_plan, **final}
 
 
@@ -145,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.trusted_host():
             return self.send_json(403, {"error": "Open the app using its local URL."})
         path = urlsplit(self.path).path
-        if path not in ("/api/search", "/api/search/stream", "/api/requirements"):
+        if path not in ("/api/search", "/api/search/stream", "/api/requirements", "/api/file-check"):
             return self.send_json(404, {"error": "Page not found."})
         origin = self.headers.get("Origin")
         if origin is not None and origin != f'http://{self.headers["Host"]}':
@@ -160,6 +167,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(400, {"error": "Send a JSON search under 16 KB."})
         try:
             payload = json.loads(self.rfile.read(length))
+            if path == "/api/file-check":
+                if not isinstance(payload, dict):
+                    raise ValueError("Choose a supported publisher file.")
+                if not ONLINE_SEARCH_SLOTS.acquire(blocking=False):
+                    return self.send_json(429, {"error": "Online search is busy. Try again shortly."})
+                try:
+                    result = discovery.check_publisher_file(payload.get("record_url"), payload.get("version"),
+                                                            payload.get("filename"))
+                    return self.send_json(200, result)
+                finally:
+                    ONLINE_SEARCH_SLOTS.release()
             brief, filters, use_ai = validate_request(payload)
             if path == "/api/requirements":
                 if not brief:

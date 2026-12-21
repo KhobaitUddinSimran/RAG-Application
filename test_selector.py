@@ -53,6 +53,21 @@ class ReviewTests(unittest.TestCase):
         self.criterion = {"requirement": "Spam labels", "reason": "The corpus labels spam and ham.",
                           "status": "supported", "evidence_ids": ["overview"]}
 
+    def test_semantic_rerank_rejects_license_as_topic_evidence(self):
+        items = [
+            {"id": "a", "name": "Weather", "evidence": {"overview": {"text": "Meteorological observations"},
+                                                        "license_1": {"text": "MIT"}}},
+            {"id": "b", "name": "Football", "evidence": {"overview": {"text": "Player tracking"}}},
+        ]
+        payload = {"rankings": [{"dataset_id": "b", "relevance": "direct", "evidence_id": "overview"},
+                                {"dataset_id": "a", "relevance": "unrelated", "evidence_id": "license_1"}]}
+        with patch("llm.structured_completion", return_value=payload):
+            self.assertIs(llm.semantic_rerank("football", items), items)
+        payload["rankings"][1]["evidence_id"] = "overview"
+        with patch("llm.structured_completion", return_value=payload):
+            ranked = llm.semantic_rerank("football", items)
+        self.assertEqual([item["id"] for item in ranked], ["b", "a"])
+
     @patch.dict(os.environ, {"GEMINI_API_KEY": "local-mock-key", "GEMINI_MODEL": ""})
     @patch("llm.urlopen")
     def test_response_contract(self, open_url):

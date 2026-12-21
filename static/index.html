@@ -101,8 +101,12 @@
         <div id="result-actions" class="result-actions" hidden>
           <p id="comparison-status" class="metadata" role="status"></p>
           <button id="export-results" class="text-button" type="button">Export all results as JSON</button>
+          <label class="metadata">Export format <select id="export-format">
+            <option value="json">JSON</option><option value="report">Research report</option>
+            <option value="bib">BibTeX drafts</option><option value="apa">APA-style drafts</option>
+          </select></label>
           <button id="save-shortlist" class="text-button" type="button">Save shortlist locally</button>
-          <p id="export-sample-note" class="metadata" hidden>Export includes sample counts, but not CSV files, filenames, or column names.</p>
+          <p id="export-sample-note" class="metadata" hidden>JSON and reports include sample counts, but not CSV files, filenames, or column names.</p>
         </div>
         <div id="comparison" class="comparison" role="region" aria-label="Dataset comparison" tabindex="0" hidden></div>
         <div id="results">
@@ -138,6 +142,10 @@
     <div class="card-actions">
       <button id="persist-shortlist" class="text-button" type="button" hidden>Save locally</button>
       <button id="export-saved" class="text-button" type="button" hidden>Export shortlist</button>
+      <label id="saved-export-options" class="metadata" hidden>Export format <select id="saved-export-format">
+        <option value="json">JSON</option><option value="report">Research report</option>
+        <option value="bib">BibTeX drafts</option><option value="apa">APA-style drafts</option>
+      </select></label>
       <button id="delete-saved" class="text-button" type="button" hidden>Clear local shortlist</button>
     </div>
   </dialog>

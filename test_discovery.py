@@ -9,11 +9,32 @@ from urllib.parse import parse_qs, urlsplit
 
 from discovery import (discover, discover_bigquery, discover_datacite, discover_europa,
                        discover_github, discover_kaggle, discover_zenodo, merge_duplicates,
-                       rank_shortlist, search_online)
+                       rank_shortlist, search_online, check_publisher_file, file_check_url)
 from selector import search
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_file_check_uses_only_fixed_publisher_paths(self):
+        record = "https://huggingface.co/datasets/owner/repo"
+        revision = "a" * 40
+        self.assertEqual(file_check_url(record, revision, "data/train.csv"),
+                         record + "/resolve/" + revision + "/data/train.csv")
+        self.assertEqual(file_check_url("https://zenodo.org/records/123", None, "sample file.csv"),
+                         "https://zenodo.org/api/records/123/files/sample%20file.csv/content")
+        for url, name in [(record, "../secret"), ("https://example.org/records/123", "data.csv"),
+                          (record, "%2e%2e/data")]:
+            with self.subTest(url=url, name=name):
+                with self.assertRaises(ValueError):
+                    file_check_url(url, revision, name)
+
+    def test_file_check_classifies_redirect_without_fetching_destination(self):
+        opener = Mock()
+        opener.open.side_effect = HTTPError("https://zenodo.org", 307, "Redirect", {}, None)
+        with patch("discovery.build_opener", return_value=opener):
+            result = check_publisher_file("https://zenodo.org/records/123", None, "data.csv")
+        self.assertEqual(result["http_status"], 307)
+        self.assertIn("destination not checked", result["status"])
+        self.assertEqual(opener.open.call_args.args[0].get_method(), "HEAD")
     def test_exact_zenodo_record_exposes_version_and_files_without_downloading(self):
         fixture = {"id": 123, "metadata": {
             "title": "Weather measurements", "resource_type": {"type": "dataset"},
@@ -49,12 +70,30 @@ class DiscoveryTests(unittest.TestCase):
         self.assertIn("page%5Bnumber%5D=2", get.call_args.args[0])
 
     def test_datacite_exact_doi_rejects_non_dataset(self):
-        get = Mock(return_value=json.dumps({"data": {"attributes": {
-            "doi": "10.1234/article", "types": {"resourceTypeGeneral": "JournalArticle"}}}}))
+        get = Mock(side_effect=[json.dumps({"data": {"attributes": {
+            "doi": "10.1234/article", "types": {"resourceTypeGeneral": "JournalArticle"}}}}),
+            '{"data":[]}'])
         results, status = discover_datacite("https://doi.org/10.1234/article", {}, get)
         self.assertEqual(results, [])
-        self.assertEqual(status["status"], "not_dataset")
-        self.assertTrue(get.call_args.args[0].endswith("/dois/10.1234/article"))
+        self.assertEqual(status["status"], "no_related_datasets")
+        self.assertTrue(get.call_args_list[0].args[0].endswith("/dois/10.1234/article"))
+
+    def test_paper_doi_returns_only_datasets_with_matching_declared_relations(self):
+        paper = "10.1234/article"
+        def row(doi, identifier, relation):
+            return {"attributes": {"doi": doi, "types": {"resourceTypeGeneral": "Dataset"},
+                "titles": [{"title": "Dataset " + doi}],
+                "relatedIdentifiers": [{"relatedIdentifier": identifier,
+                    "relatedIdentifierType": "DOI", "relationType": relation}]}}
+        get = Mock(side_effect=[HTTPError("https://api.datacite.org", 404, "Not found", {}, None),
+            json.dumps({"data": [row("10.1234/data", paper, "IsSupplementTo"),
+                                 row("10.1234/other", "10.1234/different", "IsSupplementTo"),
+                                 row("10.1234/version", paper, "IsVersionOf")]})])
+        results, status = discover_datacite(paper, {}, get)
+        self.assertEqual([item["doi"] for item in results], ["10.1234/data"])
+        self.assertEqual(results[0]["related_doi"], paper)
+        self.assertIn("IsSupplementTo", results[0]["evidence"]["doi_relationship"]["text"])
+        self.assertEqual(status["status"], "ok")
 
     def test_europa_preserves_translated_metadata_and_license(self):
         rows = [{"id": "air-quality", "translation": {"en": {"title": "Air quality", "notes": "<p>Daily readings.</p>"}},
@@ -114,6 +153,18 @@ class DiscoveryTests(unittest.TestCase):
                 results, source = discover(brief, {}, fetch_fixture)
                 self.assertEqual([item["id"] for item in results], [f"huggingface:author/{slug}"])
                 self.assertEqual(source["queries"], [focused, fallback])
+
+    def test_deep_hub_adds_distinctive_keyword_without_discarding_first_listing(self):
+        def fixture(url):
+            query = parse_qs(urlsplit(url).query).get("search")
+            if query:
+                name = "specific" if query[0] == "emotion" else "broad"
+                return json.dumps([{"id": "publisher/" + name}])
+            return "{}" if "/api/" in url else "Dataset description."
+        items, status = discover("English social media emotions", {}, fixture, deep=True)
+        self.assertEqual([item["id"] for item in items],
+                         ["huggingface:publisher/broad", "huggingface:publisher/specific"])
+        self.assertEqual(status["queries"][-1], "emotion")
 
     def test_generic_measurement_word_does_not_create_an_unrelated_local_match(self):
         self.assertEqual(search("I'm looking for permafrost thaw measurements", {}), [])

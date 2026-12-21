@@ -19,6 +19,16 @@ def topic_reason(item, brief):
             or any(identifier.split(":", 1)[-1].casefold() == exact for identifier in identifiers)):
         return {"text": "Matches the requested dataset identifier.",
                 "sources": [{"title": "Dataset record", "url": item["url"]}]}
+    if doi and item.get("related_doi") == doi and "doi_relationship" in item["evidence"]:
+        return evidence_reason(item, "The dataset declares a relationship to the requested DOI.",
+                               ["doi_relationship"])
+    semantic = item.get("semantic_relevance") or {}
+    if semantic.get("rating") == "unrelated":
+        return None
+    evidence_id = semantic.get("evidence_id")
+    if semantic.get("rating") == "direct" and evidence_id in ("overview", "alternate") and evidence_id in item["evidence"]:
+        return evidence_reason(item, "AI topical assessment identified a direct match in retrieved documentation.",
+                               [evidence_id])
     terms = set(tokens(brief))
     title_hits = terms.intersection(tokens(item["name"]))
     if title_hits:

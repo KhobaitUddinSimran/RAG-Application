@@ -10,5 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest -v
-      - run: python3 -m evaluation.benchmark
+      - run: python3 -m evaluation.benchmark --check
+      - run: python3 -m evaluation.benchmark --cases evaluation/holdout_cases.json --snapshot evaluation/holdout_snapshot.json
+      - run: python3 -m evaluation.benchmark --cases evaluation/holdout_cases.json --snapshot evaluation/holdout_deep_snapshot.json
       - run: node --check static/app.js && node --check static/quality.js

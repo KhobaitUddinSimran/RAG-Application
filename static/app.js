@@ -21,6 +21,7 @@ const resultActions = document.querySelector("#result-actions");
 const comparison = document.querySelector("#comparison");
 const comparisonStatus = document.querySelector("#comparison-status");
 const exportButton = document.querySelector("#export-results");
+const exportFormat = document.querySelector("#export-format");
 const exportSampleNote = document.querySelector("#export-sample-note");
 const selected = new Map();
 const qualityDialog = document.querySelector("#sample-quality");
@@ -118,6 +119,9 @@ function datasetCard(item, hasBrief, provisional = false) {
     if (evidence) relevance.append(sourceLink(evidence.title, evidence.url));
     card.append(relevance);
   }
+  if (item.weak_topic_match) {
+    card.append(element("p", "Topic match unverified · Check whether this result actually addresses your brief.", "metadata"));
+  }
   if (item.repositories?.length > 1) {
     const mirrors = element("p", "Also indexed on ", "metadata");
     item.repositories.slice(1).forEach(({ name, url }, index) => {
@@ -147,11 +151,36 @@ function datasetCard(item, hasBrief, provisional = false) {
         for (const file of record.files) {
           addEvidence(files, null, file.name, file.bytes === null ? "Size not declared" :
             file.bytes.toLocaleString("en-US") + " bytes", []);
+          if (!provisional && (record.publisher === "Zenodo" ||
+              (record.publisher === "Hugging Face" && /^[a-f0-9]{40}$/.test(record.version || "")))) {
+            const row = files.lastElementChild;
+            const button = element("button", "Check file endpoint", "text-button");
+            button.type = "button";
+            const status = element("p", file.link_check?.status || "", "metadata");
+            button.addEventListener("click", async () => {
+              button.disabled = true;
+              status.textContent = "Checking…";
+              try {
+                const response = await fetch("/api/file-check", {method: "POST",
+                  headers: {"Content-Type": "application/json"},
+                  body: JSON.stringify({record_url: record.url, version: record.version, filename: file.name})});
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || "Check unavailable.");
+                file.link_check = data;
+                status.textContent = data.status;
+              } catch (error) {
+                status.textContent = error.message;
+              } finally {
+                button.disabled = false;
+              }
+            });
+            row.append(button, status);
+          }
         }
         records.append(files);
       }
     }
-    records.append(element("p", "Publisher metadata only. File contents and download success have not been tested.", "metadata"));
+    records.append(element("p", "Publisher metadata only. Optional endpoint checks request headers, not file contents.", "metadata"));
     card.append(records);
   }
   if (item.keyword_hits.length) {
@@ -365,7 +394,7 @@ function formatSampleCount([value, denominator]) {
 function renderComparison() {
   const items = [...selected.values()];
   comparisonStatus.textContent = items.length + " of 3 datasets selected for comparison";
-  exportButton.textContent = items.length ? "Export selected as JSON" : "Export all results as JSON";
+  exportButton.textContent = items.length ? "Export selected" : "Export all results";
   results.querySelectorAll("[data-candidate-id]").forEach(checkbox => {
     checkbox.disabled = items.length >= 3 && !checkbox.checked;
   });
@@ -525,19 +554,89 @@ function currentShortlist() {
   };
 }
 
-function downloadShortlist(data) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + "\n"], {
-    type: "application/json",
+function citationDraft(item, format, index) {
+  const metadata = item.citation || {};
+  const authors = Array.isArray(metadata.creators) ? metadata.creators.filter(name => typeof name === "string") : [];
+  const year = Number.isInteger(metadata.year) ? String(metadata.year) : "";
+  const records = Array.isArray(item.publisher_records) ? item.publisher_records : [];
+  const version = item.version || records.find(record => record?.version)?.version;
+  if (format === "apa") {
+    const date = year ? "(" + year + ")." : "(n.d.).";
+    const heading = authors.length ? [authors.join("; ") + ".", date, item.name + "."] : [item.name + ".", date];
+    return [...heading, version ? "(Version " + version + ")" : "", "[Data set].",
+      item.publisher ? item.publisher + "." : "", item.url].filter(Boolean).join(" ");
+  }
+  const escape = value => String(value).replace(/[\\{}%&#_$^~]/g, char => "\\" + char).replace(/[\r\n]+/g, " ");
+  const fields = {title: item.name, author: authors.join(" and "), year, doi: item.doi, url: item.url,
+    note: version ? "Dataset version " + version : ""};
+  return "@misc{dataset" + (index + 1) + ",\n" + Object.entries(fields)
+    .filter(([, value]) => value).map(([key, value]) => "  " + key + " = {" + escape(value) + "}").join(",\n") + "\n}";
+}
+
+function researchReport(data) {
+  const lines = ["DATASET SCOUT — RESEARCH SHORTLIST", "Brief: " + data.query.brief,
+    "Saved: " + (data.saved_at || "Not recorded"), "Warning: " + (data.warning || "None recorded"),
+    "", "Sources: " + (Array.isArray(data.sources) ? data.sources.filter(Boolean).map(s => s.name + ": " + s.status).join("; ") : "Not recorded"),
+    "", "DATASETS"];
+  if (data.recommendation?.choice) {
+    lines.splice(lines.length - 2, 0, "Recommendation: " + data.recommendation.choice.name);
+  }
+  for (const [index, item] of data.datasets.entries()) {
+    lines.push("", (index + 1) + ". " + item.name, item.url, "Decision: " + (item.decision || "Needs review"),
+      "License: " + (item.license || "Unverified"), "Access: " + (item.access || "Unverified"));
+    if (item.notes) lines.push("Notes: " + item.notes);
+    if (item.sample_quality) {
+      const sample = item.sample_quality;
+      lines.push("Sample quality (local CSV only): " + (sample.hasIssues ? "Issues found" : "No issues found"),
+        "Rows inspected: " + sample.inspectedRows + "; duplicates: " + sample.duplicates +
+        "; blank cells: " + sample.blankCells + "; wrong-width rows: " + sample.wrongWidth);
+    }
+    if (Array.isArray(item.publisher_records)) {
+      for (const record of item.publisher_records.filter(Boolean)) {
+        lines.push("Publisher record: " + record.url + " · Version: " + (record.version || "Unverified"));
+        if (Array.isArray(record.files)) {
+          for (const file of record.files) {
+            if (file?.link_check) lines.push("File endpoint: " + file.name + " — " + file.link_check.status);
+          }
+        }
+      }
+    }
+    if (Array.isArray(item.checks)) {
+      for (const check of item.checks.filter(Boolean)) lines.push("Requirement: " + check.label + " — " + check.status);
+    }
+    for (const evidence of Object.values(item.evidence || {})) {
+      if (evidence && typeof evidence.url === "string") {
+        lines.push("Evidence: " + evidence.title + " — " + evidence.text, "Source: " + evidence.url);
+      }
+    }
+  }
+  return lines.join("\n") + "\n";
+}
+
+function downloadShortlist(data, format = "json") {
+  let content = JSON.stringify(data, null, 2) + "\n";
+  let extension = "json";
+  if (format === "report") {
+    content = researchReport(data);
+    extension = "txt";
+  } else if (format === "bib" || format === "apa") {
+    content = data.datasets.filter(item => !item.discovery_lead)
+      .map((item, index) => citationDraft(item, format, index)).join("\n\n") + "\n";
+    if (format === "apa") content = "Citation drafts — confirm missing fields with the publisher.\n\n" + content;
+    extension = format === "bib" ? "bib" : "txt";
+  }
+  const url = URL.createObjectURL(new Blob([content], {
+    type: format === "json" ? "application/json" : "text/plain;charset=utf-8",
   }));
   const link = element("a");
   link.href = url;
-  link.download = "dataset-scout-shortlist.json";
+  link.download = "dataset-scout-shortlist." + extension;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 exportButton.addEventListener("click", () => {
   const data = currentShortlist();
-  if (data) downloadShortlist(data);
+  if (data) downloadShortlist(data, exportFormat.value);
 });
 
 const savedDialog = document.querySelector("#saved-shortlist");
@@ -545,6 +644,7 @@ const savedStatus = document.querySelector("#saved-status");
 const savedItems = document.querySelector("#saved-items");
 const saveLocal = document.querySelector("#persist-shortlist");
 const exportSaved = document.querySelector("#export-saved");
+const savedExportOptions = document.querySelector("#saved-export-options");
 const deleteSaved = document.querySelector("#delete-saved");
 const STORAGE_KEY = "dataset-scout-shortlist-v1";
 let savedSnapshot;
@@ -562,6 +662,7 @@ function renderSaved(snapshot) {
   savedSnapshot = snapshot;
   savedItems.replaceChildren();
   saveLocal.hidden = exportSaved.hidden = !snapshot;
+  savedExportOptions.hidden = !snapshot;
   if (!snapshot) return;
   savedItems.append(element("p", snapshot.query.brief, "overview"));
   for (const item of snapshot.datasets) {
@@ -622,7 +723,7 @@ saveLocal.addEventListener("click", () => {
   }
 });
 exportSaved.addEventListener("click", () => {
-  if (savedSnapshot) downloadShortlist(savedSnapshot);
+  if (savedSnapshot) downloadShortlist(savedSnapshot, document.querySelector("#saved-export-format").value);
 });
 deleteSaved.addEventListener("click", () => {
   try {
@@ -660,6 +761,7 @@ function showCoverage(sources = []) {
     rate_limited: "rate limited", skipped: "add a brief to search", partial: "partial results",
     timeout: "timed out", auth_required: "credentials needed", limited: "search limit reached",
     searching: "searching", not_dataset: "record is not a dataset",
+    no_related_datasets: "no linked dataset records found",
   };
   coverage.textContent = sources.map(source => {
     const found = source.found > 0 ? " (" + source.found + " found)" : "";

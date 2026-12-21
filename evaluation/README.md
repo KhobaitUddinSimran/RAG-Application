@@ -18,6 +18,28 @@ Live capture sends the fixed query set to the configured discovery sources. The 
 
 ## Data and scoring
 
+### Expanded diagnostic set (40 new briefs)
+
+[holdout_cases.json](holdout_cases.json) adds 20 target records, each with one exact lookup and one topic-style or paper-link query. The target records were checked against provider metadata before running the benchmark. Each query selects the target's provider; this diagnostic measures retrieval from a known source, not full cross-source coverage. It is a manually curated set, not an independently judged blind benchmark. Positives are known targets only; other relevant results may exist.
+
+Replay the pre-change baseline:
+
+```sh
+python3 -m evaluation.benchmark --cases evaluation/holdout_cases.json --snapshot evaluation/holdout_baseline.json
+```
+
+The baseline captured 20/20 exact targets and 4/20 topic-style or paper-linked targets in the top ten (24/40 overall). New captures preserve the bounded title and evidence fields used by the reranker, unlike the original legacy snapshot. No exhaustive precision judgments are available for this new set.
+
+On the subsequent live captures, [Quick Search](holdout_snapshot.json) found 23/40 known targets (20 exact, 3 topic-style); one Zenodo topic query timed out. [Deep Search](holdout_deep_snapshot.json) found 27/40 (20 exact, 7 topic-style), with median cold retrieval of 1.80 seconds and p95 of 4.12 seconds on this source-constrained set. These were separate live captures, so provider variability and search strategy both contribute to the difference. Deep Search improves observed coverage but still misses most topic-style targets; do not report these figures as general internet recall.
+
+Capture a fresh keyless comparison without repeating each request:
+
+```sh
+python3 -m evaluation.benchmark --capture --cases evaluation/holdout_cases.json --snapshot /tmp/holdout-live.json --no-repeat --compare-to evaluation/holdout_baseline.json
+```
+
+Add `--deep` to measure Deep Search. The original frozen regression benchmark remains unchanged; `--check` makes deterministic requirement regressions fail in CI.
+
 - [cases.json](cases.json) contains 20 briefs, including a no-match control, with 21 known query–target pairs across the 19 positive queries. The set combines direct lookup and paraphrased queries. IDs refer to specific index records. Other mirrors or relevant candidates can be unjudged.
 - [judgments.json](judgments.json) adds manually labeled retrieval negatives for five diagnostic queries. Judged precision@5 uses only labeled positions and is reported with judgment coverage. These queries were chosen for failure inspection after capture. **Known-target recall@10** uses the declared target set, and the all-query hit fraction at five is a lower bound on precision for this incomplete pool.
 - [criteria.json](criteria.json) defines expected deterministic verdicts from documented metadata. It covers 50 local criteria and two for the live Hugging Face MNIST record when that record is present. The CIFAR-10 test-split check is unverified because the local catalog lacks a structured split count. The runner checks whether returned source links exist for the cited evidence IDs. That is a linkage check, not a manual assessment of every cited page or model claim.
