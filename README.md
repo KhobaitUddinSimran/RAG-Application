@@ -103,4 +103,10 @@ The checks cover example rankings, source-backed filter failures, missing licens
 3. Search online for `https://zenodo.org/records/7729080`; expand publisher files and choose a header-only file endpoint check.
 4. Compare candidate datasets, inspect a local CSV sample, save research notes and export a report.
 
-Provider responses can change. The application is currently intended for local use; public deployment would need a production hosting configuration, request-rate controls and operator credential protection.
+Provider responses can change.
+
+## Deploy to Vercel
+
+Import the repository into Vercel using the **Other** framework preset, or run `npx vercel deploy` from the repository root for a preview. The [deployment configuration](vercel.json) routes the UI and API to the same Python function, including the streaming search endpoint. Local startup still uses `python3 app.py`.
+
+The catalog and uncredentialed sources work without environment variables. Leave provider keys unset for a public demo. If you enable optional providers, configure the keys as server-side Vercel environment variables and protect the credentialed deployment with access or rate controls. Do not upload your local `.env`; it is excluded by [.vercelignore](.vercelignore). The app's local concurrency limit is per process, not a deployment-wide rate limit.

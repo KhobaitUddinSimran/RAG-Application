@@ -136,10 +136,16 @@ class Handler(BaseHTTPRequestHandler):
         port = self.server.server_port
         return self.headers.get("Host") in {f"localhost:{port}", f"127.0.0.1:{port}"}
 
+    def request_origin(self):
+        return f'http://{self.headers["Host"]}'
+
+    def request_path(self):
+        return urlsplit(self.path).path
+
     def do_GET(self):
         if not self.trusted_host():
             return self.send_json(403, {"error": "Open the app using its local URL."})
-        path = urlsplit(self.path).path
+        path = self.request_path()
         if path == "/api/catalog":
             return self.send_json(200, {"count": len(CATALOG), "options": OPTIONS,
                                         "datasets": CATALOG, "ai_available": llm.configured(),
@@ -154,11 +160,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.trusted_host():
             return self.send_json(403, {"error": "Open the app using its local URL."})
-        path = urlsplit(self.path).path
+        path = self.request_path()
         if path not in ("/api/search", "/api/search/stream", "/api/requirements", "/api/file-check"):
             return self.send_json(404, {"error": "Page not found."})
         origin = self.headers.get("Origin")
-        if origin is not None and origin != f'http://{self.headers["Host"]}':
+        if origin is not None and origin != self.request_origin():
             return self.send_json(403, {"error": "Search requests must come from the app."})
         if self.headers.get_content_type() != "application/json":
             return self.send_json(415, {"error": "Send the search as JSON."})
