@@ -22,7 +22,7 @@ The first release searches connected sources on demand and retrieves documentati
 
 | Source | Role | Evidence to retrieve |
 | --- | --- | --- |
-| [Local catalog](data/catalog.json) | Offline baseline and curated evidence | Existing catalog summaries and publisher URLs |
+| [Local catalog](../../data/catalog.json) | Offline baseline and curated evidence | Existing catalog summaries and publisher URLs |
 | [Hugging Face Hub API](https://huggingface.co/docs/hub/api) | ML-oriented dataset discovery | Dataset repository details and the [dataset card](https://huggingface.co/docs/hub/datasets-cards), pinned to the source revision when available. Use documented [gating](https://huggingface.co/docs/hub/datasets-gated) as a separate access signal. |
 | [Zenodo Records API](https://developers.zenodo.org/#records) | Research datasets and institutional deposits | Published record title, description, DOI, version, attached-file names, and declared metadata, with the record's public landing page as the source |
 | [DataCite REST API](https://support.datacite.org/docs/rest-api) | Candidate for the next source expansion | Findable dataset DOI records across repositories. Follow supported publisher links for requirement evidence when possible. Use DOI identity to detect overlap with Zenodo. |
@@ -48,11 +48,11 @@ Keep the Python backend and the current HTML, CSS, and JavaScript. Add discovery
 
 | Existing area | Planned work |
 | --- | --- |
-| [app.py](app.py) | Extend `POST /api/search` with `mode: "catalog" | "online"`, defaulting to catalog for existing callers. Return source outcomes and coverage with the results. Extend catalog capabilities to expose available online sources. |
-| [selector.py](selector.py) | Reuse input checks and the current BM25 baseline. Make requirement evaluation work on normalized local and live candidates. Preserve offline rankings through regression tests. |
+| [app.py](../../app.py) | Extend `POST /api/search` with `mode: "catalog" | "online"`, defaulting to catalog for existing callers. Return source outcomes and coverage with the results. Extend catalog capabilities to expose available online sources. |
+| [selector.py](../../selector.py) | Reuse input checks and the current BM25 baseline. Make requirement evaluation work on normalized local and live candidates. Preserve offline rankings through regression tests. |
 | Proposed `discovery/` | Implement source adapters, candidate normalization and deduplication, bounded fetch, cache, and orchestration. Inject a transport and clock for repeatable tests. |
-| [llm.py](llm.py) | Accept normalized requirement IDs and retrieved evidence. Validate output against both IDs and the candidate they belong to. Keep the AI step opt-in. |
-| [static/app.js](static/app.js) | Add online mode, required versus preferred controls, status and coverage display, evidence details, comparison, and export. Keep existing local examples functional. |
+| [llm.py](../../llm.py) | Accept normalized requirement IDs and retrieved evidence. Validate output against both IDs and the candidate they belong to. Keep the AI step opt-in. |
+| [static/app.js](../../static/app.js) | Add online mode, required versus preferred controls, status and coverage display, evidence details, comparison, and export. Keep existing local examples functional. |
 | Proposed `evaluation/live/` | Hold fixtures, query labels, reproducible evaluation commands, per-query results, and a report. Commit permitted test data only. |
 
 Use one synchronous request for the initial bounded pipeline. Run the two repository searches concurrently, with bounded parallelism for evidence fetches. Return partial results at a shared deadline. Add background jobs only if measured verification time makes a single request impractical.
@@ -102,7 +102,7 @@ In the first development session, implement the single Hugging Face vertical sli
 
 Optional AI review uses Gemini. Users can suggest and edit requirements, and the app selects evidence for each edited requirement before validating the model's citations. Automated tests cover the Gemini request and response contract and provider failure. On December 16, 2026, a live `gemini-3.5-flash-lite` check extracted an SMS spam requirement and cited the catalog overview in its review. The configured default, `gemini-3.8-flash`, returned an availability error during the check.
 
-The [evaluation baseline](evaluation/README.md) is reproducible from two saved provider captures. It covers 20 queries and records 52 deterministic requirement judgments. The first run compared three rankings and found weak topical placement on the GLUE query and intermittent Zenodo timeouts. Zenodo relevance labels and an independent citation audit remain open.
+The [evaluation baseline](../../evaluation/README.md) is reproducible from two saved provider captures. It covers 20 queries and records 52 deterministic requirement judgments. The first run compared three rankings and found weak topical placement on the GLUE query and intermittent Zenodo timeouts. Zenodo relevance labels and an independent citation audit remain open.
 
 Online search now prioritizes exact IDs and topical matches within the shortlist and looks up explicit Hugging Face repository IDs directly. The replay records the old and new rankings. Results support side-by-side comparison of up to three datasets and JSON export with query settings, source coverage, and evidence links. Release automation, a demo, and a broader Gemini citation audit remain open.
 
